@@ -44,7 +44,8 @@ const titles: Record<string, string> = {
   '/members': 'کاربران و نقش‌ها',
   '/profile': 'پروفایل کاربری',
   '/settings/store': 'تنظیمات فروشگاه',
-    '/reports': 'گزارش‌ها',
+  '/settings/sms': 'پیامک‌ها',
+  '/reports': 'گزارش‌ها',
   '/notifications': 'هشدارها',
 }
 

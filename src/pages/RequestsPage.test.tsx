@@ -34,6 +34,7 @@ const customer: Customer = {
   phone_number: '09121234567',
   gender: 'male',
   age: null,
+  sms_consent: true,
   total_items_purchased: 0,
   created_at: '2026-10-18T08:00:00Z',
   updated_at: '2026-10-18T08:00:00Z',
