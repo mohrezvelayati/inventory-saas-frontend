@@ -6,6 +6,7 @@ import {
   Home,
   LogOut,
   MessageCircleMore,
+  MessageSquareText,
   Settings,
   ShieldCheck,
   ShoppingBag,
@@ -37,6 +38,7 @@ const navItems: NavItem[] = [
   { to: '/reports', label: 'گزارش\u200cها', icon: BarChart3, permissions: ['view_dashboard'] },
   { to: '/members', label: 'کاربران و نقش\u200cها', icon: ShieldCheck, permissions: ['manage_members'] },
   { to: '/settings/store', label: 'تنظیمات فروشگاه', icon: Settings, role: 'manager' },
+  { to: '/settings/sms', label: 'پیامک‌ها', icon: MessageSquareText, role: 'manager' },
   { to: '/profile', label: 'حساب کاربری', icon: User },
 ]
 

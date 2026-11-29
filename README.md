@@ -52,6 +52,7 @@ from `/*` to `/index.html` preserves direct navigation to React Router paths.
 - Customer-linked wanted-product requests with per-request history
 - Customer, inventory, category and member management
 - Manager-configurable sale-completion notification email
+- Manager SMS settings, targeted customer campaigns and delivery history
 - Sale completion timestamps in sale details
 - Capability-aware navigation and route protection
 - Shared navigation, filters, cards and status components

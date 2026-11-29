@@ -195,9 +195,109 @@ export type Customer = {
   phone_number: string
   gender: 'male' | 'female'
   age: number | null
+  readonly sms_consent: true
   total_items_purchased: number
   created_at: string
   updated_at: string
+}
+
+export type SmsTemplateVariable =
+  | 'customer_name'
+  | 'purchase_date'
+  | 'sale_number'
+  | 'store_name'
+  | 'total_amount'
+
+export type SmsSettings = {
+  sale_followup_enabled: boolean
+  sale_followup_delay_minutes: number
+  sale_followup_message_template: string
+  available_variables: SmsTemplateVariable[]
+  preview: string
+  updated_at: string
+}
+
+export type UpdateSmsSettingsInput = Pick<
+  SmsSettings,
+  | 'sale_followup_enabled'
+  | 'sale_followup_delay_minutes'
+  | 'sale_followup_message_template'
+>
+
+export type SmsEventStatus = 'pending' | 'sent' | 'failed' | 'cancelled'
+
+export type SmsEvent = {
+  id: number
+  sale: number
+  sale_number: number | null
+  customer_id: number | null
+  customer_name: string | null
+  recipient_phone: string | null
+  message: string | null
+  status: SmsEventStatus
+  scheduled_for: string | null
+  sent_at: string | null
+  attempt_count: number
+  last_error: string
+  provider_message_id: string
+  created_at: string
+}
+
+export type SmsAudienceFilters = {
+  search?: string
+  gender?: Customer['gender']
+  age_min?: number
+  age_max?: number
+  purchased_from?: string
+  purchased_to?: string
+}
+
+export type SmsAudienceCustomer = Pick<Customer, 'id' | 'full_name' | 'phone_number' | 'gender' | 'age'> & {
+  last_purchase_at: string | null
+}
+
+export type SmsCampaignSelectionMode = 'selected' | 'all_matching'
+export type SmsCampaignStatus = 'processing' | 'completed' | 'partially_failed' | 'failed' | 'cancelled'
+
+export type SmsCampaign = {
+  id: number
+  selection_mode: SmsCampaignSelectionMode
+  filters: SmsAudienceFilters
+  message_template: string
+  recipient_count: number
+  pending_count: number
+  sent_count: number
+  failed_count: number
+  cancelled_count: number
+  status: SmsCampaignStatus
+  created_by_name: string
+  created_at: string
+}
+
+export type CreateSmsCampaignInput =
+  | {
+      selection_mode: 'selected'
+      customer_ids: number[]
+      message_template: string
+    }
+  | {
+      selection_mode: 'all_matching'
+      filters: SmsAudienceFilters
+      message_template: string
+    }
+
+export type SmsCampaignRecipient = {
+  id: number
+  customer: number | null
+  customer_name: string
+  phone_number: string
+  message: string
+  status: SmsEventStatus
+  attempt_count: number
+  last_error: string
+  provider_message_id: string
+  sent_at: string | null
+  created_at: string
 }
 
 export type InventoryItem = {

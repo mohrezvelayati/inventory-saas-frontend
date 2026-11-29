@@ -13,6 +13,7 @@ import { ProfileSettingsPage, StoreSettingsPage } from './pages/SettingsPages'
 import { ReportsPage } from './pages/ReportsPage'
 import { NotificationsPage } from './pages/NotificationsPage'
 import { InvitePage } from './pages/InvitePage'
+import { SmsSettingsPage } from './pages/SmsSettingsPage'
 import { AuthGate, GuestGate, ManagerGate, PermissionGate } from './features/auth/AuthGate'
 import './App.css'
 
@@ -40,6 +41,7 @@ function App() {
         <Route path="/members" element={<PermissionGate anyOf={['manage_members']}><MembersPage /></PermissionGate>} />
         <Route path="/profile" element={<ProfileSettingsPage />} />
         <Route path="/settings/store" element={<ManagerGate><StoreSettingsPage /></ManagerGate>} />
+        <Route path="/settings/sms" element={<ManagerGate><SmsSettingsPage /></ManagerGate>} />
         <Route path="/reports" element={<PermissionGate anyOf={['view_dashboard']}><ReportsPage /></PermissionGate>} />
         <Route path="/notifications" element={<PermissionGate anyOf={['view_dashboard']}><NotificationsPage /></PermissionGate>} />
       </Route>
