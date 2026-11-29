@@ -65,6 +65,13 @@ function ProductEditor({ product, priceMessage, onPriceUpdated }: { product: Pro
   const selectImage = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     if (!file) return
+    if (!file.type || !file.type.startsWith('image/')) {
+      setImageFile(null)
+      setImagePreview('')
+      event.target.value = ''
+      setError('فقط فایل تصویری معتبر قابل انتخاب است.')
+      return
+    }
     if (file.size > MAX_PRODUCT_IMAGE_SIZE) {
       setImageFile(null)
       setImagePreview('')
