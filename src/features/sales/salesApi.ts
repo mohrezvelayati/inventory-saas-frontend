@@ -1,5 +1,5 @@
 import { apiRequest } from '../../lib/api'
-import type { PaginatedResponse, Sale, SaleItem } from '../../types/api'
+import type { CompleteSaleInput, PaginatedResponse, Sale, SaleItem } from '../../types/api'
 
 export type SaleListFilters = {
   status?: string
@@ -36,8 +36,8 @@ export function addSaleItem(saleId: number, input: { variant: number; quantity: 
   return apiRequest<SaleItem>(`/sales/${saleId}/items/`, { method: 'POST', body: JSON.stringify(input) })
 }
 
-export function completeSale(saleId: number) {
-  return apiRequest<{ message: string }>(`/sales/${saleId}/complete/`, { method: 'POST' })
+export function completeSale(saleId: number, input: CompleteSaleInput) {
+  return apiRequest<{ message: string }>(`/sales/${saleId}/complete/`, { method: 'POST', body: JSON.stringify(input) })
 }
 
 export function deleteDraftSale(saleId: number) {

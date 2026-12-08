@@ -112,15 +112,35 @@ export type SaleItem = {
   final_price: string
 }
 
+export type SalePaymentMethod = 'cash' | 'card' | 'online' | 'digipay'
+
+export type SalePayment = {
+  id: number
+  method: SalePaymentMethod
+  amount: string
+}
+
+export type CompleteSaleInput = {
+  digipay_markup_percent?: string
+  payments?: Array<{
+    method: SalePaymentMethod
+    amount: string
+  }>
+}
+
 export type Sale = {
   id: number
   sale_number: number | null
   customer: number | null
   customer_name: string | null
   channel: 'store' | 'instagram' | 'website' | 'referral' | 'other'
-  payment_method: 'cash' | 'card' | 'online'
+  payment_method: SalePaymentMethod | 'mixed'
   status: 'draft' | 'completed' | 'cancelled'
+  items_amount: string
+  digipay_markup_percent: string
+  digipay_markup_amount: string
   total_amount: string
+  payments: SalePayment[]
   items: SaleItem[]
   created_at: string
   completed_at: string | null

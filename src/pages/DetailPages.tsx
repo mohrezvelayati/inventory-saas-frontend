@@ -172,6 +172,7 @@ function BulkSalePriceModal({ product, onClose, onSuccess }: { product: Product;
 }
 
 const saleStatus: Record<Sale['status'], { label: string; tone: string }> = { completed: { label: 'تکمیل‌شده', tone: 'success' }, draft: { label: 'پیش‌نویس', tone: 'neutral' }, cancelled: { label: 'لغو شده', tone: 'danger' } }
+const salePaymentLabels: Record<Sale['payment_method'], string> = { cash: 'نقد', card: 'کارت پوز', online: 'کارت به کارت', digipay: 'پرداخت اقساطی', mixed: 'ترکیبی' }
 
 export function SaleDetailPage() {
   const id = Number(useParams().saleId)
@@ -185,12 +186,16 @@ export function SaleDetailPage() {
   if (isError || !sale) return <div className="error-state home-loading"><ShoppingBag /><strong>فروش پیدا نشد</strong></div>
   const meta = saleStatus[sale.status]
   const title = sale.sale_number === null ? 'پیش‌نویس فروش' : `فروش #${sale.sale_number.toLocaleString('fa-IR')}`
+  const payments = sale.payments ?? []
+  const itemsAmount = sale.items_amount ?? sale.total_amount
+  const markupAmount = Number(sale.digipay_markup_amount ?? 0)
 
   return <div className="page detail-page">
     <div className="subpage-heading"><Link to="/sales"><ArrowRight /></Link><div><h2>{title}</h2><p>{new Date(sale.created_at).toLocaleString('fa-IR')}</p></div></div>
     <section className="sale-total card"><ShoppingBag /><div><span>مبلغ نهایی</span><strong>{Number(sale.total_amount).toLocaleString('fa-IR')} <small>تومان</small></strong></div><StatusBadge tone={meta.tone}>{meta.label}</StatusBadge></section>
     <section className="invoice-items"><h3>اقلام فاکتور</h3>{sale.items.map((item) => <article className="invoice-row card" key={item.id}><span className="product-visual compact" role="img" aria-label={`تصویر پیش‌فرض ${item.product_name}`}><Box aria-hidden="true" /></span><div><strong>{item.product_name}</strong><small>{variantSizeLabel(item.size)} · تعداد {item.quantity.toLocaleString('fa-IR')}</small></div><span><strong>{Number(item.final_price).toLocaleString('fa-IR')}</strong><small>تومان</small></span></article>)}</section>
-    <section className="sale-meta card"><div><span>کانال فروش</span><strong>{sale.channel}</strong></div><div><span>روش پرداخت</span><strong>{sale.payment_method}</strong></div><div><span>مشتری</span><strong>{sale.customer_name ?? 'بدون مشتری'}</strong></div></section>
+    <section className="sale-payment-breakdown card"><h3>خلاصه پرداخت</h3><div><span>مبلغ اقلام</span><strong>{Number(itemsAmount).toLocaleString('fa-IR')} تومان</strong></div>{markupAmount > 0 && <><div><span>درصد کارمزد پرداخت اقساطی</span><strong>{Number(sale.digipay_markup_percent).toLocaleString('fa-IR')}٪</strong></div><div><span>مبلغ کارمزد پرداخت اقساطی</span><strong>{markupAmount.toLocaleString('fa-IR')} تومان</strong></div></>}<div className="payment-final"><span>مبلغ نهایی</span><strong>{Number(sale.total_amount).toLocaleString('fa-IR')} تومان</strong></div>{payments.length > 0 && <div className="payment-list"><span>تفکیک پرداخت</span>{payments.map((payment) => <p key={payment.id}><span>{salePaymentLabels[payment.method]}</span><strong>{Number(payment.amount).toLocaleString('fa-IR')} تومان</strong></p>)}</div>}</section>
+    <section className="sale-meta card"><div><span>کانال فروش</span><strong>{sale.channel}</strong></div><div><span>روش پرداخت</span><strong>{salePaymentLabels[sale.payment_method]}</strong></div><div><span>مشتری</span><strong>{sale.customer_name ?? 'بدون مشتری'}</strong></div></section>
     {sale.status === 'completed' && sale.completed_at && <section className="sale-completed-at card"><CheckCircle2 /><span><small>زمان تکمیل فروش</small><strong>{new Date(sale.completed_at).toLocaleString('fa-IR')}</strong></span></section>}
     {sale.status === 'completed' && <button className="danger-button" onClick={() => window.confirm('فروش لغو و موجودی کالاها بازگردانده شود؟') && cancelMutation.mutate()}><Ban /> لغو فروش و بازگردانی موجودی</button>}
     {sale.status === 'draft' && <button className="danger-button" onClick={() => window.confirm('پیش‌نویس حذف شود؟') && deleteMutation.mutate()}><Trash2 /> حذف پیش‌نویس</button>}

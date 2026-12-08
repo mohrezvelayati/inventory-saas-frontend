@@ -19,7 +19,11 @@ const completedSale: Sale = {
   channel: 'store',
   payment_method: 'card',
   status: 'completed',
+  items_amount: '5800000',
+  digipay_markup_percent: '0.00',
+  digipay_markup_amount: '0',
   total_amount: '5800000',
+  payments: [{ id: 1, method: 'card', amount: '5800000' }],
   items: [],
   created_at: '2026-09-24T08:00:00Z',
   completed_at: '2026-09-24T08:15:00Z',
@@ -57,5 +61,36 @@ describe('SaleDetailPage completion time', () => {
     expect(screen.queryByRole('heading', { name: 'فروش #۱۲' })).not.toBeInTheDocument()
     expect(screen.queryByText('زمان تکمیل فروش')).not.toBeInTheDocument()
     expect(screen.getByText('بدون مشتری')).toBeInTheDocument()
+  })
+
+  it('shows Digipay markup and split-payment details', async () => {
+    renderPage({
+      ...completedSale,
+      payment_method: 'mixed',
+      items_amount: '12000000',
+      digipay_markup_percent: '5.00',
+      digipay_markup_amount: '600000',
+      total_amount: '12600000',
+      payments: [
+        { id: 11, method: 'digipay', amount: '10000000' },
+        { id: 12, method: 'cash', amount: '2600000' },
+      ],
+    })
+
+    expect(await screen.findByText('خلاصه پرداخت')).toBeInTheDocument()
+    expect(screen.getByText('مبلغ اقلام').parentElement).toHaveTextContent('۱۲٬۰۰۰٬۰۰۰ تومان')
+    expect(screen.getByText('درصد کارمزد پرداخت اقساطی').parentElement).toHaveTextContent('۵٪')
+    expect(screen.getByText('مبلغ کارمزد پرداخت اقساطی').parentElement).toHaveTextContent('۶۰۰٬۰۰۰ تومان')
+    expect(screen.getByText('پرداخت اقساطی').parentElement).toHaveTextContent('۱۰٬۰۰۰٬۰۰۰ تومان')
+    expect(screen.getByText('نقد').parentElement).toHaveTextContent('۲٬۶۰۰٬۰۰۰ تومان')
+    expect(screen.getByText('ترکیبی')).toBeInTheDocument()
+  })
+
+  it('renders a legacy sale with no payment rows without crashing', async () => {
+    renderPage({ ...completedSale, payments: [] })
+
+    expect(await screen.findByText('خلاصه پرداخت')).toBeInTheDocument()
+    expect(screen.getByText('کارت پوز')).toBeInTheDocument()
+    expect(screen.queryByText('تفکیک پرداخت')).not.toBeInTheDocument()
   })
 })
