@@ -6,7 +6,7 @@ import { EmptyState, FilterButton, Pagination, SearchBox, StatusBadge } from '..
 import { createProduct, getAllCategories, getProducts } from '../features/products/productApi'
 import { getAllInventory } from '../features/inventory/inventoryApi'
 import { ApiError } from '../lib/api'
-import { createImagePreviewUrl } from '../lib/image'
+import { createImagePreviewUrl, resolveImageUrl } from '../lib/image'
 import type { Product } from '../types/api'
 
 const MAX_PRODUCT_IMAGE_SIZE = 5 * 1024 * 1024
@@ -66,10 +66,11 @@ export function ProductsPage() {
         {isError && <div className="error-state"><PackageX /><strong>دریافت محصولات ناموفق بود</strong><span>{(error as Error).message}</span></div>}
         {!isPending && !isError && (products.length ? products.map((product) => {
           const status = getProductStatus(product)
+          const productImage = resolveImageUrl(product.image)
           return (
             <Link className="entity-card card entity-link" to={`/products/${product.id}`} key={product.id}>
-              {product.image
-                ? <img className="product-visual product-image" src={product.image} alt={`تصویر ${product.name}`} />
+              {productImage
+                ? <img className="product-visual product-image" src={productImage} alt={`تصویر ${product.name}`} />
                 : <span className="product-visual" role="img" aria-label={`تصویر پیش‌فرض ${product.name}`}><Box aria-hidden="true" /></span>}
               <div className="entity-main"><strong>{product.name}</strong><span>{product.description || 'بدون توضیحات'}</span><b>{formatPrice(product.variants[0]?.sale_price)}</b></div>
               <div className="entity-side"><StatusBadge tone={status.tone}>{status.label}</StatusBadge><span>{product.variants.some((variant) => variant.without_size) ? 'بدون سایز' : `${product.variants.length.toLocaleString('fa-IR')} سایز`}</span></div>
@@ -118,6 +119,13 @@ function CreateProductModal({ onClose }: { onClose: () => void }) {
   const selectImage = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     if (!file) return
+    if (!file.type || !file.type.startsWith('image/')) {
+      setImage(null)
+      setImagePreview('')
+      event.target.value = ''
+      setError('فقط فایل تصویری معتبر قابل انتخاب است.')
+      return
+    }
     if (file.size > MAX_PRODUCT_IMAGE_SIZE) {
       setImage(null)
       setImagePreview('')
@@ -126,9 +134,9 @@ function CreateProductModal({ onClose }: { onClose: () => void }) {
       return
     }
     setError('')
-    setImage(file)
     const previewUrl = createImagePreviewUrl(file)
     if (!previewUrl) { setError('پیش‌نمایش این تصویر قابل نمایش نیست.'); return }
+    setImage(file)
     setImagePreview(previewUrl)
   }
 

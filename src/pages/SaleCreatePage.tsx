@@ -6,6 +6,7 @@ import { MoneyInWords } from '../components/UI'
 import { getAllCustomers } from '../features/customers/customersApi'
 import { getAllProducts } from '../features/products/productApi'
 import { addSaleItem, completeSale, createDraftSale, deleteDraftSale } from '../features/sales/salesApi'
+import { resolveImageUrl } from '../lib/image'
 import { variantSizeLabel } from '../lib/variant'
 import type { ProductVariant, Sale } from '../types/api'
 
@@ -33,7 +34,7 @@ export function SaleCreatePage() {
     setCart((current) => {
       const existing = current.find((item) => item.variant.id === variant.id)
       if (existing) return current.map((item) => item.variant.id === variant.id ? { ...item, quantity: item.quantity + selection.quantity } : item)
-      return [...current, { variant, productName: selectedProduct.name, productImage: selectedProduct.image, quantity: selection.quantity, discount: 0 }]
+      return [...current, { variant, productName: selectedProduct.name, productImage: resolveImageUrl(selectedProduct.image), quantity: selection.quantity, discount: 0 }]
     })
   }
 

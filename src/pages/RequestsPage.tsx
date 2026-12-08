@@ -6,7 +6,7 @@ import { getAllCustomers } from '../features/customers/customersApi'
 import { getAllProducts } from '../features/products/productApi'
 import { createWantedProduct, deleteWantedProduct, getWantedCustomerRequests, getWantedProducts, updateWantedProduct } from '../features/wanted/wantedApi'
 import { ApiError } from '../lib/api'
-import { createImagePreviewUrl } from '../lib/image'
+import { createImagePreviewUrl, resolveImageUrl } from '../lib/image'
 import type { WantedProduct } from '../types/api'
 
 const MAX_WANTED_IMAGE_SIZE = 5 * 1024 * 1024
@@ -46,7 +46,9 @@ export function RequestsPage() {
         {isError && <div className="error-state"><MessageCircleMore /><strong>دریافت درخواست‌ها ناموفق بود</strong><span>{(error as Error).message}</span></div>}
         {!isPending && !isError && (requests.length ? requests.map((request) => {
           const isPopular = request.wanted_count >= 5
-          const productImage = request.cover_image || products?.find((product) => product.id === request.product)?.image
+          const productImage = resolveImageUrl(
+            request.cover_image || products?.find((product) => product.id === request.product)?.image || null,
+          )
           return (
             <article className={`entity-card request-card card ${isPopular ? 'featured' : ''}`} key={request.id}>
               {productImage ? <img className="product-visual product-image" src={productImage} alt={`تصویر ${request.product_name_display || request.product_name}`} loading="lazy" /> : <span className="product-visual" role="img" aria-label={`تصویر پیش‌فرض ${request.product_name_display || request.product_name}`}><Box aria-hidden="true" /></span>}
@@ -106,6 +108,13 @@ function CreateWantedModal({ onClose }: { onClose: () => void }) {
   const selectImage = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     if (!file) return
+    if (!file.type || !file.type.startsWith('image/')) {
+      setImageFile(null)
+      setImagePreview('')
+      event.target.value = ''
+      setError('فقط فایل تصویری معتبر قابل انتخاب است.')
+      return
+    }
     if (file.size > MAX_WANTED_IMAGE_SIZE) {
       setImageFile(null)
       setImagePreview('')
@@ -114,9 +123,9 @@ function CreateWantedModal({ onClose }: { onClose: () => void }) {
       return
     }
     setError('')
-    setImageFile(file)
     const previewUrl = createImagePreviewUrl(file)
-    if (!previewUrl) { setError('پیش‌نمایش این تصویر قابل نمایش نیست.'); return }
+    if (!previewUrl) { event.target.value = ''; setError('پیش‌نمایش این تصویر قابل نمایش نیست.'); return }
+    setImageFile(file)
     setImagePreview(previewUrl)
   }
   const clearImage = () => {
@@ -165,7 +174,10 @@ function WantedHistoryModal({ request, onClose }: { request: WantedProduct; onCl
         <header><div><h2 id="wanted-history-title">تاریخچه مشتریان</h2><p>{request.product_name_display || request.product_name} · سایز {request.size}</p></div><button type="button" onClick={onClose} aria-label="بستن"><X /></button></header>
         {isPending && <div className="loading-state"><LoaderCircle className="spin" /><span>در حال دریافت تاریخچه...</span></div>}
         {isError && <div className="error-state"><History /><strong>دریافت تاریخچه ناموفق بود</strong><span>{(error as Error).message}</span></div>}
-        {!isPending && !isError && (data?.results.length ? <div className="wanted-history-list">{data.results.map((item) => <article className="wanted-history-row" key={item.id}>{item.image ? <a className="wanted-history-image" href={item.image} target="_blank" rel="noreferrer" aria-label={`مشاهده عکس مرجع ${request.product_name_display || request.product_name}`}><img src={item.image} alt={`عکس مرجع ${request.product_name_display || request.product_name}`} loading="lazy" /></a> : <span aria-label="بدون عکس مرجع"><UserRound /></span>}<div><strong>{item.customer_name || 'مشتری حذف‌شده یا نامشخص'}</strong><small>{item.customer_phone_number || 'شماره تماس در دسترس نیست'}</small><small>ثبت‌کننده: {item.created_by_name || 'کاربر حذف‌شده یا سیستم'}</small><time>{new Date(item.created_at).toLocaleString('fa-IR')}</time></div></article>)}</div> : <p className="muted-empty">هنوز سابقه مشتری برای این درخواست ثبت نشده است.</p>)}
+        {!isPending && !isError && (data?.results.length ? <div className="wanted-history-list">{data.results.map((item) => {
+          const imageUrl = resolveImageUrl(item.image)
+          return <article className="wanted-history-row" key={item.id}>{imageUrl ? <a className="wanted-history-image" href={imageUrl} target="_blank" rel="noreferrer" aria-label={`مشاهده عکس مرجع ${request.product_name_display || request.product_name}`}><img src={imageUrl} alt={`عکس مرجع ${request.product_name_display || request.product_name}`} loading="lazy" /></a> : <span aria-label="بدون عکس مرجع"><UserRound /></span>}<div><strong>{item.customer_name || 'مشتری حذف‌شده یا نامشخص'}</strong><small>{item.customer_phone_number || 'شماره تماس در دسترس نیست'}</small><small>ثبت‌کننده: {item.created_by_name || 'کاربر حذف‌شده یا سیستم'}</small><time>{new Date(item.created_at).toLocaleString('fa-IR')}</time></div></article>
+        })}</div> : <p className="muted-empty">هنوز سابقه مشتری برای این درخواست ثبت نشده است.</p>)}
         <Pagination page={page} count={data?.count ?? 0} onChange={setPage} />
       </section>
     </div>
