@@ -1,0 +1,31 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { completeSale } from './salesApi'
+
+describe('sales checkout API', () => {
+  beforeEach(() => {
+    sessionStorage.clear()
+    vi.restoreAllMocks()
+  })
+
+  it('posts the Digipay payment breakdown to the complete endpoint', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify({ message: 'فروش تکمیل شد.' }), { status: 200 }))
+
+    await completeSale(25, {
+      digipay_markup_percent: '5.00',
+      payments: [
+        { method: 'digipay', amount: '10000000' },
+        { method: 'cash', amount: '2600000' },
+      ],
+    })
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/sales/25/complete/')
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'POST' })
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+      digipay_markup_percent: '5.00',
+      payments: [
+        { method: 'digipay', amount: '10000000' },
+        { method: 'cash', amount: '2600000' },
+      ],
+    })
+  })
+})

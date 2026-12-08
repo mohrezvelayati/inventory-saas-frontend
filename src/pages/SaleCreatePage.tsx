@@ -8,9 +8,12 @@ import { getAllProducts } from '../features/products/productApi'
 import { addSaleItem, completeSale, createDraftSale, deleteDraftSale } from '../features/sales/salesApi'
 import { resolveImageUrl } from '../lib/image'
 import { variantSizeLabel } from '../lib/variant'
-import type { ProductVariant, Sale } from '../types/api'
+import type { CompleteSaleInput, ProductVariant, Sale, SalePaymentMethod } from '../types/api'
 
 type CartItem = { variant: ProductVariant; productName: string; productImage: string | null; quantity: number; discount: number }
+type NormalPaymentMethod = Exclude<SalePaymentMethod, 'digipay'>
+
+const normalPaymentLabels: Record<NormalPaymentMethod, string> = { cash: 'نقد', card: 'کارت پوز', online: 'کارت به کارت' }
 
 export function SaleCreatePage() {
   const navigate = useNavigate()
@@ -21,10 +24,18 @@ export function SaleCreatePage() {
   const [selection, setSelection] = useState({ product: '', variant: '', quantity: 1 })
   const [customer, setCustomer] = useState('')
   const [channel, setChannel] = useState<Sale['channel']>('store')
-  const [payment, setPayment] = useState<Sale['payment_method']>('card')
+  const [paymentMode, setPaymentMode] = useState<'normal' | 'digipay'>('normal')
+  const [normalPayment, setNormalPayment] = useState<NormalPaymentMethod>('card')
+  const [digipayMarkupPercent, setDigipayMarkupPercent] = useState('')
+  const [digipayAmountInput, setDigipayAmountInput] = useState('')
   const [error, setError] = useState('')
   const selectedProduct = products?.find((product) => product.id === Number(selection.product))
   const subtotal = useMemo(() => cart.reduce((sum, item) => sum + Number(item.variant.sale_price) * item.quantity - item.discount, 0), [cart])
+  const markupPercent = Number(digipayMarkupPercent)
+  const markupAmount = paymentMode === 'digipay' && Number.isFinite(markupPercent) ? Math.round(subtotal * markupPercent / 100) : 0
+  const finalAmount = subtotal + markupAmount
+  const digipayAmount = Math.round(Number(digipayAmountInput) || 0)
+  const remainingAmount = finalAmount - digipayAmount
 
   const addToCart = () => {
     const variant = selectedProduct?.variants.find((item) => item.id === Number(selection.variant))
@@ -41,10 +52,32 @@ export function SaleCreatePage() {
   const mutation = useMutation({
     mutationFn: async () => {
       if (!cart.length) throw new Error('حداقل یک کالا به فاکتور اضافه کنید.')
-      const draft = await createDraftSale({ customer: customer ? Number(customer) : null, channel, payment_method: payment })
+      let paymentMethod: Sale['payment_method'] = normalPayment
+      let completeInput: CompleteSaleInput = {
+        digipay_markup_percent: '0',
+        payments: subtotal > 0 ? [{ method: normalPayment, amount: String(subtotal) }] : [],
+      }
+
+      if (paymentMode === 'digipay') {
+        if (!customer) throw new Error('برای پرداخت اقساطی، انتخاب مشتری الزامی است.')
+        if (!digipayMarkupPercent.trim() || !Number.isFinite(markupPercent) || markupPercent < 0 || markupPercent > 100) throw new Error('درصد کارمزد پرداخت اقساطی باید بین ۰ تا ۱۰۰ باشد.')
+        if (!digipayAmountInput.trim() || !Number.isFinite(Number(digipayAmountInput)) || digipayAmount <= 0) throw new Error('مبلغ پرداخت اقساطی باید بیشتر از صفر باشد.')
+        if (digipayAmount > finalAmount || remainingAmount < 0) throw new Error('مبلغ پرداخت اقساطی نمی‌تواند بیشتر از مبلغ نهایی باشد.')
+
+        paymentMethod = remainingAmount > 0 ? 'mixed' : 'digipay'
+        completeInput = {
+          digipay_markup_percent: digipayMarkupPercent,
+          payments: [
+            { method: 'digipay', amount: String(digipayAmount) },
+            ...(remainingAmount > 0 ? [{ method: 'cash', amount: String(remainingAmount) } as const] : []),
+          ],
+        }
+      }
+
+      const draft = await createDraftSale({ customer: customer ? Number(customer) : null, channel, payment_method: paymentMethod })
       try {
         for (const item of cart) await addSaleItem(draft.id, { variant: item.variant.id, quantity: item.quantity, discount: item.discount })
-        return await completeSale(draft.id)
+        return await completeSale(draft.id, completeInput)
       } catch (submitError) {
         await deleteDraftSale(draft.id).catch(() => undefined)
         throw submitError
@@ -70,8 +103,18 @@ export function SaleCreatePage() {
 
       <section className="sale-details card">
         <h3>اطلاعات مشتری</h3>
-        <label>مشتری (اختیاری)<select value={customer} onChange={(event) => setCustomer(event.target.value)}><option value="">بدون مشتری</option>{customers?.map((item) => <option key={item.id} value={item.id}>{item.full_name} — {item.phone_number}</option>)}</select></label>
-        <div className="form-row"><label>کانال فروش<select value={channel} onChange={(event) => setChannel(event.target.value as Sale['channel'])}><option value="store">حضوری</option><option value="instagram">اینستاگرام</option><option value="website">وب‌سایت</option><option value="referral">معرفی</option><option value="other">سایر</option></select></label><label>روش پرداخت<select value={payment} onChange={(event) => setPayment(event.target.value as Sale['payment_method'])}><option value="card">کارت پوز</option><option value="cash">نقد</option><option value="online">آنلاین</option></select></label></div>
+        <label>{paymentMode === 'digipay' ? 'مشتری *' : 'مشتری (اختیاری)'}<select value={customer} onChange={(event) => setCustomer(event.target.value)}><option value="">بدون مشتری</option>{customers?.map((item) => <option key={item.id} value={item.id}>{item.full_name} — {item.phone_number}</option>)}</select></label>
+        <label>کانال فروش<select value={channel} onChange={(event) => setChannel(event.target.value as Sale['channel'])}><option value="store">حضوری</option><option value="instagram">اینستاگرام</option><option value="website">وب‌سایت</option><option value="referral">معرفی</option><option value="other">سایر</option></select></label>
+      </section>
+
+      <section className="sale-details sale-payment card">
+        <h3>اطلاعات پرداخت</h3>
+        <div className="payment-mode-tabs" role="group" aria-label="نوع پرداخت"><button type="button" className={paymentMode === 'normal' ? 'active' : ''} onClick={() => { setPaymentMode('normal'); setError('') }}>پرداخت عادی</button><button type="button" className={paymentMode === 'digipay' ? 'active' : ''} onClick={() => { setPaymentMode('digipay'); setError('') }}>پرداخت اقساطی</button></div>
+        {paymentMode === 'normal' ? <label>روش پرداخت<select value={normalPayment} onChange={(event) => setNormalPayment(event.target.value as NormalPaymentMethod)}>{Object.entries(normalPaymentLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label> : <>
+          <label>درصد کارمزد پرداخت اقساطی<input type="number" min="0" max="100" step="0.01" inputMode="decimal" value={digipayMarkupPercent} onChange={(event) => setDigipayMarkupPercent(event.target.value)} placeholder="مثلاً ۵" /></label>
+          <label>مبلغ پرداخت اقساطی<input type="number" min="1" step="1" inputMode="numeric" value={digipayAmountInput} onChange={(event) => setDigipayAmountInput(event.target.value)} placeholder="مبلغ به تومان" /><MoneyInWords value={digipayAmountInput} /></label>
+          <div className="digipay-summary"><div><span>مبلغ کارمزد پرداخت اقساطی</span><strong>{markupAmount.toLocaleString('fa-IR')} تومان</strong></div><div><span>مبلغ پرداخت اقساطی</span><strong>{digipayAmount.toLocaleString('fa-IR')} تومان</strong></div><div><span>مبلغ پرداخت نقدی</span><strong className={remainingAmount < 0 ? 'negative' : ''}>{remainingAmount.toLocaleString('fa-IR')} تومان</strong></div></div>
+        </>}
       </section>
 
       {!productsPending && <button type="button" className="secondary-button" onClick={addToCart}><Plus /> افزودن به فاکتور</button>}
@@ -86,7 +129,7 @@ export function SaleCreatePage() {
         ))}
       </section>
       {error && <p className="form-alert">{error}</p>}
-      <div className="checkout-bar"><div><span>مبلغ نهایی</span><strong>{subtotal.toLocaleString('fa-IR')} <small>تومان</small></strong></div><button onClick={() => mutation.mutate()} disabled={mutation.isPending}>{mutation.isPending ? <LoaderCircle className="spin" /> : <ShoppingBag />} تکمیل فروش</button></div>
+      <div className="checkout-bar"><div><span>مبلغ نهایی</span><strong>{finalAmount.toLocaleString('fa-IR')} <small>تومان</small></strong></div><button onClick={() => mutation.mutate()} disabled={mutation.isPending}>{mutation.isPending ? <LoaderCircle className="spin" /> : <ShoppingBag />} تکمیل فروش</button></div>
     </div>
   )
 }

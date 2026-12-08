@@ -12,6 +12,7 @@ const statusMeta: Record<Sale['status'], { label: string; tone: string }> = {
   cancelled: { label: 'لغو شده', tone: 'danger' },
 }
 const channelLabels: Record<Sale['channel'], string> = { store: 'حضوری', instagram: 'اینستاگرام', website: 'وب‌سایت', referral: 'معرفی', other: 'سایر' }
+const paymentLabels: Record<Sale['payment_method'], string> = { cash: 'نقد', card: 'کارت پوز', online: 'کارت به کارت', digipay: 'پرداخت اقساطی', mixed: 'ترکیبی' }
 
 export function SalesPage() {
   const [search, setSearch] = useState('')
@@ -50,7 +51,7 @@ export function SalesPage() {
           return (
             <Link className="entity-card sale-card card entity-link" to={`/sales/${sale.id}`} key={sale.id}>
               <span className="soft-icon"><ShoppingBag /></span>
-              <div className="entity-main"><strong>{title}</strong><span>{new Date(sale.created_at).toLocaleString('fa-IR')}</span><small>کانال: {channelLabels[sale.channel]}</small></div>
+              <div className="entity-main"><strong>{title}</strong><span>{new Date(sale.created_at).toLocaleString('fa-IR')}</span><small>کانال: {channelLabels[sale.channel]}</small><small>پرداخت: {paymentLabels[sale.payment_method]}</small></div>
               <div className="entity-side"><b>{Number(sale.total_amount).toLocaleString('fa-IR')}</b><span>تومان</span><StatusBadge tone={meta.tone}>{meta.label}</StatusBadge><small>{sale.items.length.toLocaleString('fa-IR')} قلم کالا</small></div>
               <ArrowLeft className="chevron" />
             </Link>
