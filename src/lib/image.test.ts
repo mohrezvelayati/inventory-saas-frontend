@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createImagePreviewUrl } from './image'
+import { createImagePreviewUrl, resolveImageUrl } from './image'
 
 describe('createImagePreviewUrl', () => {
   beforeEach(() => {
@@ -19,5 +19,20 @@ describe('createImagePreviewUrl', () => {
 
     expect(createImagePreviewUrl(new File(['image'], 'shoe.png', { type: 'image/png' }))).toBe('')
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('javascript:alert(1)')
+  })
+})
+
+describe('resolveImageUrl', () => {
+  it('keeps absolute backend image URLs', () => {
+    expect(resolveImageUrl('https://api.example.com/media/products/shoe.png')).toBe('https://api.example.com/media/products/shoe.png')
+  })
+
+  it('connects /media paths to the configured backend origin', () => {
+    expect(resolveImageUrl('/media/products/shoe.png', 'https://api.example.com/api/v1')).toBe('https://api.example.com/media/products/shoe.png')
+  })
+
+  it('keeps local /media paths for the Vite proxy and rejects unsafe schemes', () => {
+    expect(resolveImageUrl('/media/products/shoe.png', '/api/v1')).toBe('/media/products/shoe.png')
+    expect(resolveImageUrl('javascript:alert(1)', 'https://api.example.com/api/v1')).toBeNull()
   })
 })

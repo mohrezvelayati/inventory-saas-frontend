@@ -172,5 +172,9 @@ describe('RequestsPage customer-linked wanted flow', () => {
     const oversizedImage = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'large.png', { type: 'image/png' })
     fireEvent.change(input, { target: { files: [oversizedImage] } })
     expect(screen.getByText('حجم تصویر نباید بیشتر از ۵ مگابایت باشد.')).toBeInTheDocument()
+
+    fireEvent.change(input, { target: { files: [new File(['text'], 'notes.txt', { type: 'text/plain' })] } })
+    expect(screen.getByText('فقط فایل تصویری معتبر قابل انتخاب است.')).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'پیش‌نمایش عکس مرجع کالا' })).not.toBeInTheDocument()
   })
 })

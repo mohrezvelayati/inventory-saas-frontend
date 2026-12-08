@@ -86,6 +86,10 @@ describe('ProductsPage product images', () => {
 
     expect(screen.getByText('حجم تصویر نباید بیشتر از ۵ مگابایت باشد.')).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: 'پیش‌نمایش تصویر محصول' })).not.toBeInTheDocument()
+
+    fireEvent.change(input, { target: { files: [new File(['text'], 'notes.txt', { type: 'text/plain' })] } })
+    expect(screen.getByText('فقط فایل تصویری معتبر قابل انتخاب است.')).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'پیش‌نمایش تصویر محصول' })).not.toBeInTheDocument()
   })
 
   it('shows the backend image field error while creating a product', async () => {
