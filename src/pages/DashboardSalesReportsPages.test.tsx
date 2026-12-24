@@ -7,7 +7,7 @@ import App from '../App'
 import { getDashboard, getReports } from '../features/dashboard/dashboardApi'
 import { getCustomers } from '../features/customers/customersApi'
 import { getProducts, updateVariant } from '../features/products/productApi'
-import { addSaleItem, completeSale, createDraftSale, deleteDraftSale, getSaleDebtors, getSales } from '../features/sales/salesApi'
+import { addSaleItem, completeSale, createDraftSale, deleteDraftSale, getSaleDebtors, getSaleDebtSummary, getSales } from '../features/sales/salesApi'
 import type { Customer, PermissionCode, Product, Sale } from '../types/api'
 import { HomePage } from './HomePage'
 import { ReportsPage } from './ReportsPage'
@@ -24,6 +24,7 @@ vi.mock('../features/sales/salesApi', async (importOriginal) => ({
   createDraftSale: vi.fn(),
   deleteDraftSale: vi.fn(),
   getSaleDebtors: vi.fn(),
+  getSaleDebtSummary: vi.fn(),
   getSales: vi.fn(),
 }))
 
@@ -141,6 +142,7 @@ describe('dashboard, sales, and reports UI', () => {
     vi.mocked(getReports).mockResolvedValue(report)
     vi.mocked(getSales).mockResolvedValue({ count: 0, next: null, previous: null, results: [] })
     vi.mocked(getSaleDebtors).mockResolvedValue(resultPage([]))
+    vi.mocked(getSaleDebtSummary).mockResolvedValue({ outstanding_amount: '0', debtor_count: 0, open_invoice_count: 0 })
     vi.mocked(getProducts).mockResolvedValue(resultPage([]))
     vi.mocked(getCustomers).mockResolvedValue(resultPage([]))
     vi.mocked(createDraftSale).mockResolvedValue(draftSale)
@@ -160,6 +162,9 @@ describe('dashboard, sales, and reports UI', () => {
     expect(links[0]).toHaveAttribute('href', '/customers')
     expect(within(quickActions).queryByText('افزودن موجودی')).not.toBeInTheDocument()
     expect(within(quickActions).getByRole('link', { name: /ثبت فروش/ })).not.toHaveClass('quick-action--primary')
+    expect(screen.queryByRole('region', { name: 'بدهی‌های باز مشتریان' })).not.toBeInTheDocument()
+    expect(getSaleDebtors).not.toHaveBeenCalled()
+    expect(getSaleDebtSummary).not.toHaveBeenCalled()
   })
 
   it('removes the floating plus button from the sales list', async () => {
@@ -188,15 +193,12 @@ describe('dashboard, sales, and reports UI', () => {
     expect(screen.getByText('پرداخت: پرداخت اقساطی')).toBeInTheDocument()
   })
 
-  it('filters open debts on the server and displays the outstanding amount', async () => {
-    vi.mocked(getSales).mockImplementation(async ({ outstanding } = {}) => ({
-      count: outstanding ? 1 : 0, next: null, previous: null,
-      results: outstanding ? [{ ...completedSale, customer_name: 'علی احمدی', outstanding_amount: '2000000' }] : [],
-    }))
+  it('keeps the normal sales list without the open-debt toggle', async () => {
+    vi.mocked(getSales).mockResolvedValueOnce(resultPage([completedSale]))
     renderPage(<SalesPage />, true)
-    fireEvent.click(screen.getByRole('button', { name: 'بدهی‌های باز' }))
-    expect(await screen.findByText('علی احمدی · مانده: ۲٬۰۰۰٬۰۰۰ تومان')).toBeInTheDocument()
-    expect(getSales).toHaveBeenLastCalledWith(expect.objectContaining({ outstanding: true, page: 1 }))
+    await screen.findByRole('link', { name: /فروش #۳/ })
+    expect(screen.queryByRole('button', { name: /بدهی‌های باز|نمایش همه فروش‌ها/ })).not.toBeInTheDocument()
+    expect(getSales).not.toHaveBeenCalledWith(expect.objectContaining({ outstanding: true }))
   })
 
   it('preserves the server order and totals, paginates debtors, and opens only the selected customer’s open invoices', async () => {
@@ -242,6 +244,7 @@ describe('dashboard, sales, and reports UI', () => {
 
   it('links separately to debtors from More and shows the outstanding overview in reports', async () => {
     vi.mocked(getSaleDebtors).mockResolvedValue(resultPage([{ customer_id: 7, customer_name: 'علی احمدی', outstanding_amount: '2000000', open_invoice_count: 1 }]))
+    vi.mocked(getSaleDebtSummary).mockResolvedValue({ outstanding_amount: '9007199254740993', debtor_count: 21, open_invoice_count: 37 })
     renderPage(<App />, true, ['view_dashboard', 'view_sales'], '/more')
     const main = within(screen.getByRole('main'))
     const debtorsLink = main.getByRole('link', { name: /بدهی مشتریان/ })
@@ -254,8 +257,17 @@ describe('dashboard, sales, and reports UI', () => {
     fireEvent.click(screen.getByRole('link', { name: 'بیشتر' }))
     fireEvent.click(main.getByRole('link', { name: 'گزارش‌ها' }))
     const overview = within(await main.findByRole('region', { name: 'بدهی‌های باز مشتریان' }))
-    expect(overview.getByText('۲٬۰۰۰٬۰۰۰ تومان')).toBeInTheDocument()
+    expect(await overview.findByText('۹٬۰۰۷٬۱۹۹٬۲۵۴٬۷۴۰٬۹۹۳ تومان')).toBeInTheDocument()
+    expect(overview.getByText('۲۱')).toBeInTheDocument()
+    expect(overview.getByText('۳۷')).toBeInTheDocument()
     expect(overview.getByRole('link', { name: 'مشاهده مشتریان بدهکار' })).toHaveAttribute('href', '/sales/debtors')
+  })
+
+  it('does not request debt totals for report viewers without view_sales', async () => {
+    renderPage(<ReportsPage />, true, ['view_dashboard'], '/reports')
+    await screen.findByRole('heading', { name: 'گزارش‌ها' })
+    expect(screen.queryByRole('region', { name: 'بدهی‌های باز مشتریان' })).not.toBeInTheDocument()
+    expect(getSaleDebtSummary).not.toHaveBeenCalled()
   })
 
   it('lets a catalog manager find a product and save both current variant prices', async () => {

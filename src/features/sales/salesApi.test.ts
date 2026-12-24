@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { completeSale, getSaleDebtors, getSales, recordCreditRepayment } from './salesApi'
+import { completeSale, getSaleDebtors, getSaleDebtSummary, getSales, recordCreditRepayment } from './salesApi'
 
 describe('sales checkout API', () => {
   beforeEach(() => {
@@ -10,9 +10,11 @@ describe('sales checkout API', () => {
   it('requests debtor pages and customer-scoped open invoices', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{}'))
     await getSaleDebtors(2)
+    await getSaleDebtSummary()
     await getSales({ customerId: 7, outstanding: true })
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       '/api/v1/sales/debtors/?page=2',
+      '/api/v1/sales/debtors/summary/',
       '/api/v1/sales/?page=1&outstanding=true&customer_id=7',
     ])
   })

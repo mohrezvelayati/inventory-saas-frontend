@@ -29,28 +29,18 @@ export function SalesPage() {
   const [dateTo, setDateTo] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [page, setPage] = useState(1)
-  const [outstanding, setOutstanding] = useState(false)
   const { data, isPending, isError, error } = useQuery({
-    queryKey: ['sales', status, search, page, channel, dateFrom, dateTo, outstanding],
-    queryFn: () => getSales({ status, search, page, channel, dateFrom, dateTo, outstanding: outstanding || undefined }),
+    queryKey: ['sales', status, search, page, channel, dateFrom, dateTo],
+    queryFn: () => getSales({ status, search, page, channel, dateFrom, dateTo }),
     enabled: !showDebtors,
   })
   const sales = data?.results ?? []
   const completed = data?.results.filter((item) => item.status === 'completed') ?? []
   const drafts = data?.results.filter((item) => item.status === 'draft') ?? []
   const revenue = completed.reduce((sum, item) => sum + Number(item.total_amount), 0)
-  const debtControls = <div className="form-row">
-    <button type="button" className="secondary-button" aria-pressed={!showDebtors && outstanding} onClick={() => {
-      if (showDebtors) setParams({})
-      setOutstanding(showDebtors || !outstanding)
-      setStatus('')
-      setPage(1)
-    }}>{!showDebtors && outstanding ? 'نمایش همه فروش‌ها' : 'بدهی‌های باز'}</button>
-  </div>
   const debtorFilter = canViewSales && <FilterButton icon={UsersRound} active={showDebtors} onClick={() => setParams(showDebtors ? {} : { view: 'debtors' })}>مشتریان بدهکار</FilterButton>
 
   if (showDebtors) return <div className="page list-page">
-    {debtControls}
     {debtorFilter}
     <SaleDebtors basePath="/sales?view=debtors" />
   </div>
@@ -58,7 +48,6 @@ export function SalesPage() {
   return (
     <div className="page list-page">
       <SearchBox placeholder="جستجو با شماره فروش یا مشتری..." value={search} onChange={(value) => { setSearch(value); setPage(1) }} />
-      {debtControls}
       <div className={canViewSales ? 'filters filters--four' : 'filters'}><FilterButton icon={CheckCircle2} active={Boolean(status)} onClick={() => setFiltersOpen((value) => !value)}>وضعیت</FilterButton><FilterButton icon={CalendarDays} active={Boolean(dateFrom || dateTo)} onClick={() => setFiltersOpen((value) => !value)}>بازه زمانی</FilterButton><FilterButton icon={Store} active={Boolean(channel)} onClick={() => setFiltersOpen((value) => !value)}>کانال فروش</FilterButton>{debtorFilter}</div>
       <div className="status-tabs">
         {[{ value: '', label: 'همه' }, { value: 'completed', label: 'تکمیل‌شده' }, { value: 'draft', label: 'پیش‌نویس' }, { value: 'cancelled', label: 'لغوشده' }].map((item) => <button key={item.value} className={status === item.value ? 'active' : ''} onClick={() => { setStatus(item.value); setPage(1) }}>{item.label}</button>)}
@@ -79,7 +68,7 @@ export function SalesPage() {
           return (
             <Link className="entity-card sale-card card entity-link" to={`/sales/${sale.id}`} key={sale.id}>
               <span className="soft-icon"><ShoppingBag /></span>
-              <div className="entity-main"><strong>{title}</strong><span>{new Date(sale.created_at).toLocaleString('fa-IR')}</span><small>کانال: {channelLabels[sale.channel]}</small><small>پرداخت: {paymentLabels[sale.payment_method]}</small>{outstanding && <small>{sale.customer_name} · مانده: {Number(sale.outstanding_amount).toLocaleString('fa-IR')} تومان</small>}</div>
+              <div className="entity-main"><strong>{title}</strong><span>{new Date(sale.created_at).toLocaleString('fa-IR')}</span><small>کانال: {channelLabels[sale.channel]}</small><small>پرداخت: {paymentLabels[sale.payment_method]}</small></div>
               <div className="entity-side"><b>{Number(sale.total_amount).toLocaleString('fa-IR')}</b><span>تومان</span><StatusBadge tone={meta.tone}>{meta.label}</StatusBadge><small>{sale.items.length.toLocaleString('fa-IR')} قلم کالا</small></div>
               <ArrowLeft className="chevron" />
             </Link>

@@ -122,6 +122,12 @@ export type SaleDebtor = {
   open_invoice_count: number
 }
 
+export type SaleDebtSummary = {
+  outstanding_amount: string
+  debtor_count: number
+  open_invoice_count: number
+}
+
 export type SalePayment = {
   id: number
   method: SalePaymentMethod
