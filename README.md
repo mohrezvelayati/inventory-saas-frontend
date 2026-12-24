@@ -52,6 +52,8 @@ from `/*` to `/index.html` preserves direct navigation to React Router paths.
 - Searchable, server-paginated product and customer pickers in sale creation
 - Partial and full credit checkout, open-debt filter, and retry-safe repayment recording
 - Server-ranked debtor list and open invoices by customer for users with `view_sales`
+- Debt overview in Home and Reports, a sales filter, and a dedicated page under More
+- Purchase and sale price editing by product variant through `manage_catalog`; existing invoice snapshots are unchanged
 - Customer-linked wanted-product requests with per-request history
 - Customer, inventory, category and member management
 - Customer details and paginated completed purchases (requires `view_sales` for purchase history)

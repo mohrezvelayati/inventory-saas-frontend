@@ -12,7 +12,7 @@ const permissionCopy: Record<PermissionCode, PermissionCopy> = {
   },
   manage_catalog: {
     title: 'مدیریت محصولات',
-    description: 'افزودن و ویرایش محصولات، سایزها و دسته‌بندی‌ها',
+    description: 'مدیریت محصولات، سایزها، دسته‌بندی‌ها و ویرایش قیمت خرید و فروش',
   },
   manage_customers: {
     title: 'مدیریت مشتریان',

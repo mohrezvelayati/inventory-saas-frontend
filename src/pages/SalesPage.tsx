@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, CalendarDays, CheckCircle2, LoaderCircle, Plus, RotateCcw, ShoppingBag, Store } from 'lucide-react'
+import { ArrowLeft, CalendarDays, CheckCircle2, LoaderCircle, Plus, RotateCcw, ShoppingBag, Store, UsersRound } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { EmptyState, FilterButton, Pagination, SearchBox, StatusBadge } from '../components/UI'
@@ -22,9 +22,6 @@ export function SalesPage() {
   const canViewSales = permissions.includes('view_sales')
   const [params, setParams] = useSearchParams()
   const showDebtors = params.get('view') === 'debtors'
-  const rawCustomerId = params.get('customer_id') ?? ''
-  const customerId = Number(rawCustomerId)
-  const selectedDebtorId = /^\d+$/.test(rawCustomerId) && Number.isSafeInteger(customerId) && customerId > 0 ? customerId : null
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
   const [channel, setChannel] = useState('')
@@ -49,20 +46,20 @@ export function SalesPage() {
       setStatus('')
       setPage(1)
     }}>{!showDebtors && outstanding ? 'نمایش همه فروش‌ها' : 'بدهی‌های باز'}</button>
-    {canViewSales && <button type="button" className="secondary-button" aria-pressed={showDebtors} onClick={() => setParams(showDebtors ? {} : { view: 'debtors' })}>مشتریان بدهکار</button>}
   </div>
+  const debtorFilter = canViewSales && <FilterButton icon={UsersRound} active={showDebtors} onClick={() => setParams(showDebtors ? {} : { view: 'debtors' })}>مشتریان بدهکار</FilterButton>
 
   if (showDebtors) return <div className="page list-page">
     {debtControls}
-    {canViewSales ? <SaleDebtors customerId={selectedDebtorId} canManageCustomers={permissions.includes('manage_customers')} /> :
-      <p className="empty-state">به فهرست مشتریان بدهکار دسترسی ندارید.</p>}
+    {debtorFilter}
+    <SaleDebtors basePath="/sales?view=debtors" />
   </div>
 
   return (
     <div className="page list-page">
       <SearchBox placeholder="جستجو با شماره فروش یا مشتری..." value={search} onChange={(value) => { setSearch(value); setPage(1) }} />
       {debtControls}
-      <div className="filters"><FilterButton icon={CheckCircle2} active={Boolean(status)} onClick={() => setFiltersOpen((value) => !value)}>وضعیت</FilterButton><FilterButton icon={CalendarDays} active={Boolean(dateFrom || dateTo)} onClick={() => setFiltersOpen((value) => !value)}>بازه زمانی</FilterButton><FilterButton icon={Store} active={Boolean(channel)} onClick={() => setFiltersOpen((value) => !value)}>کانال فروش</FilterButton></div>
+      <div className={canViewSales ? 'filters filters--four' : 'filters'}><FilterButton icon={CheckCircle2} active={Boolean(status)} onClick={() => setFiltersOpen((value) => !value)}>وضعیت</FilterButton><FilterButton icon={CalendarDays} active={Boolean(dateFrom || dateTo)} onClick={() => setFiltersOpen((value) => !value)}>بازه زمانی</FilterButton><FilterButton icon={Store} active={Boolean(channel)} onClick={() => setFiltersOpen((value) => !value)}>کانال فروش</FilterButton>{debtorFilter}</div>
       <div className="status-tabs">
         {[{ value: '', label: 'همه' }, { value: 'completed', label: 'تکمیل‌شده' }, { value: 'draft', label: 'پیش‌نویس' }, { value: 'cancelled', label: 'لغوشده' }].map((item) => <button key={item.value} className={status === item.value ? 'active' : ''} onClick={() => { setStatus(item.value); setPage(1) }}>{item.label}</button>)}
       </div>

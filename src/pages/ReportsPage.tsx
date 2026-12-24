@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowRight, BarChart3, Boxes, CircleDollarSign, LoaderCi
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getReports } from '../features/dashboard/dashboardApi'
+import { DebtorsOverview } from './SaleDebtors'
 import type { Sale } from '../types/api'
 
 const channelLabels: Record<Sale['channel'], string> = { store: 'حضوری', instagram: 'اینستاگرام', website: 'وب‌سایت', referral: 'معرفی', other: 'سایر' }
@@ -55,6 +56,8 @@ export function ReportsPage() {
       <article className="card"><ShoppingBag /><span>سفارش‌ها</span><strong>{data.sales.orders_count.toLocaleString('fa-IR')}</strong><small>{money(data.sales.average_order)} میانگین</small></article>
       <article className="card"><ReceiptText /><span>تخفیف</span><strong>{money(data.sales.discount)}</strong><small>{money(data.sales.cost)} بهای خرید</small></article>
     </section>
+
+    <DebtorsOverview />
 
     <section className="report-section card">
       <header><div><BarChart3 /><span><strong>روند فروش روزانه</strong><small>{new Date(data.period.date_from).toLocaleDateString('fa-IR')} تا {new Date(data.period.date_to).toLocaleDateString('fa-IR')}</small></span></div></header>

@@ -6,6 +6,8 @@ import type { PermissionCode } from '../types/api'
 const menuItems: { title: string; subtitle: string; icon: typeof UsersRound; tone: string; to: string; permissions?: PermissionCode[]; role?: 'manager' }[] = [
   { title: 'مشتریان', subtitle: 'مدیریت لیست مشتریان و سوابق خرید', icon: UsersRound, tone: 'green', to: '/customers', permissions: ['manage_customers'] },
   { title: 'گزارش‌ها', subtitle: 'مشاهده آمار فروش، موجودی و روندها', icon: BarChart3, tone: 'purple', to: '/reports', permissions: ['view_dashboard'] },
+  { title: 'بدهی مشتریان', subtitle: 'مشاهده مانده و فاکتورهای باز مشتریان', icon: UsersRound, tone: 'orange', to: '/sales/debtors', permissions: ['view_sales'] },
+  { title: 'مدیریت قیمت‌ها', subtitle: 'مشاهده و ویرایش قیمت خرید و فروش محصولات', icon: Pencil, tone: 'blue', to: '/settings/prices', permissions: ['manage_catalog'] },
   { title: 'موجودی', subtitle: 'مشاهده و ثبت تغییرات موجودی', icon: Boxes, tone: 'purple', to: '/inventory', permissions: ['view_inventory', 'manage_inventory'] },
   { title: 'دسته‌بندی‌ها', subtitle: 'مدیریت دسته‌بندی محصولات', icon: Grid2X2, tone: 'purple', to: '/categories', permissions: ['manage_catalog'] },
   { title: 'کاربران و نقش‌ها', subtitle: 'مدیریت کارکنان و دسترسی‌ها', icon: ShieldCheck, tone: 'blue', to: '/members', permissions: ['manage_members'] },

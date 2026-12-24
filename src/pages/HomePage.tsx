@@ -15,6 +15,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../features/auth/useAuth'
 import { getDashboard, getReports } from '../features/dashboard/dashboardApi'
+import { DebtorsOverview } from './SaleDebtors'
 import { variantSizeLabel } from '../lib/variant'
 
 const money = (value?: string) => value ? Number(value).toLocaleString('fa-IR') : '۰'
@@ -57,6 +58,8 @@ export function HomePage() {
           <Link to="/requests" className="quick-action"><MessageCircleMore /><span>ثبت درخواست</span></Link>
         </div>
       </section>
+
+      <DebtorsOverview />
 
       <section>
         <h3 className="section-title">وضعیت امروز</h3>
