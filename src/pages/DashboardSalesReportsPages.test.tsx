@@ -4,18 +4,18 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext, type AuthContextValue } from '../features/auth/auth-context'
 import { getDashboard, getReports } from '../features/dashboard/dashboardApi'
-import { getAllCustomers } from '../features/customers/customersApi'
-import { getAllProducts } from '../features/products/productApi'
+import { getCustomers } from '../features/customers/customersApi'
+import { getProducts } from '../features/products/productApi'
 import { addSaleItem, completeSale, createDraftSale, deleteDraftSale, getSales } from '../features/sales/salesApi'
-import type { Sale } from '../types/api'
+import type { Customer, Product, Sale } from '../types/api'
 import { HomePage } from './HomePage'
 import { ReportsPage } from './ReportsPage'
 import { SaleCreatePage } from './SaleCreatePage'
 import { SalesPage } from './SalesPage'
 
 vi.mock('../features/dashboard/dashboardApi', () => ({ getDashboard: vi.fn(), getReports: vi.fn() }))
-vi.mock('../features/customers/customersApi', async (importOriginal) => ({ ...await importOriginal<typeof import('../features/customers/customersApi')>(), getAllCustomers: vi.fn() }))
-vi.mock('../features/products/productApi', async (importOriginal) => ({ ...await importOriginal<typeof import('../features/products/productApi')>(), getAllProducts: vi.fn() }))
+vi.mock('../features/customers/customersApi', async (importOriginal) => ({ ...await importOriginal<typeof import('../features/customers/customersApi')>(), getCustomers: vi.fn() }))
+vi.mock('../features/products/productApi', async (importOriginal) => ({ ...await importOriginal<typeof import('../features/products/productApi')>(), getProducts: vi.fn() }))
 vi.mock('../features/sales/salesApi', async (importOriginal) => ({
   ...await importOriginal<typeof import('../features/sales/salesApi')>(),
   addSaleItem: vi.fn(),
@@ -95,6 +95,20 @@ const checkoutCustomer = {
   updated_at: '',
 }
 
+const resultPage = <T,>(results: T[]) => ({ results, count: results.length, next: null, previous: null })
+const mockProducts = (products: Product[]) => vi.mocked(getProducts).mockResolvedValueOnce(resultPage(products))
+const mockCustomers = (customers: Customer[]) => vi.mocked(getCustomers).mockResolvedValueOnce(resultPage(customers))
+
+async function selectProduct() {
+  fireEvent.click(screen.getByRole('button', { name: 'انتخاب محصول' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Air Max' }))
+}
+
+async function selectCustomer() {
+  fireEvent.click(screen.getByRole('button', { name: /انتخاب مشتری/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /علی احمدی/ }))
+}
+
 function renderPage(page: React.ReactNode, withAuth = false) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const content = <QueryClientProvider client={queryClient}><MemoryRouter>{page}</MemoryRouter></QueryClientProvider>
@@ -123,8 +137,8 @@ describe('dashboard, sales, and reports UI', () => {
     vi.mocked(getDashboard).mockResolvedValue(dashboard)
     vi.mocked(getReports).mockResolvedValue(report)
     vi.mocked(getSales).mockResolvedValue({ count: 0, next: null, previous: null, results: [] })
-    vi.mocked(getAllProducts).mockResolvedValue([])
-    vi.mocked(getAllCustomers).mockResolvedValue([])
+    vi.mocked(getProducts).mockResolvedValue(resultPage([]))
+    vi.mocked(getCustomers).mockResolvedValue(resultPage([]))
     vi.mocked(createDraftSale).mockResolvedValue(draftSale)
     vi.mocked(addSaleItem).mockResolvedValue({ id: 1, variant: 4, product_name: 'Air Max', size: '40', quantity: 1, unit_price: '12000000', discount: '0', final_price: '12000000' })
     vi.mocked(completeSale).mockResolvedValue({ message: 'ok' })
@@ -185,10 +199,10 @@ describe('dashboard, sales, and reports UI', () => {
     ['2000000', 'mixed', [{ method: 'card', amount: '10000000' }]],
     ['12000000', 'credit', []],
   ])('requires a customer for credit %s and submits only received payments', async (credit, paymentMethod, payments) => {
-    vi.mocked(getAllProducts).mockResolvedValueOnce([checkoutProduct])
-    vi.mocked(getAllCustomers).mockResolvedValueOnce([checkoutCustomer])
+    mockProducts([checkoutProduct])
+    mockCustomers([checkoutCustomer])
     renderPage(<SaleCreatePage />)
-    fireEvent.change(await screen.findByLabelText('محصول'), { target: { value: '1' } })
+    await selectProduct()
     fireEvent.change(screen.getByLabelText('سایز / نوع'), { target: { value: '4' } })
     fireEvent.click(screen.getByRole('button', { name: /افزودن به فاکتور/ }))
     fireEvent.change(screen.getByLabelText('مانده نسیه'), { target: { value: credit } })
@@ -196,7 +210,7 @@ describe('dashboard, sales, and reports UI', () => {
     fireEvent.click(submit)
     expect(await screen.findByText('برای فروش نسیه، انتخاب مشتری الزامی است.')).toBeInTheDocument()
     expect(createDraftSale).not.toHaveBeenCalled()
-    fireEvent.change(screen.getByLabelText('مشتری *'), { target: { value: '7' } })
+    await selectCustomer()
     fireEvent.click(submit)
     await waitFor(() => expect(completeSale).toHaveBeenCalledWith(13, { payments, credit_amount: credit, digipay_markup_percent: '0' }))
     expect(createDraftSale).toHaveBeenCalledWith({ customer: 7, channel: 'store', payment_method: paymentMethod })
@@ -227,8 +241,40 @@ describe('dashboard, sales, and reports UI', () => {
     expect(screen.queryByText('اطلاعات فروش')).not.toBeInTheDocument()
   })
 
+  it('searches and browses products and customers without fetching either full list', async () => {
+    vi.mocked(getProducts).mockImplementation(async ({ search, page } = {}) => {
+      if (search === 'Air') return resultPage([checkoutProduct])
+      if (page === 2) return { ...resultPage([checkoutProduct]), count: 21, previous: '?page=1' }
+      return { ...resultPage([{ ...checkoutProduct, id: 2, name: 'Other product' }]), count: 21, next: '?page=2' }
+    })
+    vi.mocked(getCustomers).mockImplementation(async ({ search } = {}) => resultPage(search === '0912' ? [checkoutCustomer] : []))
+    renderPage(<SaleCreatePage />)
+    expect(getProducts).not.toHaveBeenCalled()
+    expect(getCustomers).not.toHaveBeenCalled()
+    const productTrigger = screen.getByRole('button', { name: 'انتخاب محصول' })
+    fireEvent.click(productTrigger)
+    expect(await screen.findByRole('button', { name: 'Other product' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'صفحه بعد' }))
+    expect(await screen.findByRole('button', { name: 'Air Max' })).toBeInTheDocument()
+    const search = screen.getByPlaceholderText('جستجوی نام محصول…')
+    fireEvent.change(search, { target: { value: 'Air' } })
+    await waitFor(() => expect(getProducts).toHaveBeenLastCalledWith({ search: 'Air', page: 1 }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Air Max' }))
+    expect(productTrigger).toHaveTextContent('Air Max')
+    expect(productTrigger).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByLabelText('سایز / نوع')).toContainElement(screen.getByRole('option', { name: /سایز 40/ }))
+
+    fireEvent.click(screen.getByRole('button', { name: /انتخاب مشتری/ }))
+    fireEvent.change(screen.getByPlaceholderText('جستجوی نام یا شماره مشتری…'), { target: { value: '0912' } })
+    fireEvent.click(await screen.findByRole('button', { name: /علی احمدی/ }))
+    expect(getCustomers).toHaveBeenLastCalledWith({ search: '0912', page: 1 })
+    fireEvent.click(screen.getByRole('button', { name: /انتخاب مشتری.*علی احمدی/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'بدون مشتری' }))
+    expect(screen.getByRole('button', { name: 'انتخاب مشتری (اختیاری)' })).toBeInTheDocument()
+  })
+
   it('shows the entered discount in Persian words', async () => {
-    vi.mocked(getAllProducts).mockResolvedValueOnce([{
+    mockProducts([{
       id: 1,
       name: 'Air Max',
       description: '',
@@ -240,7 +286,7 @@ describe('dashboard, sales, and reports UI', () => {
     }])
     renderPage(<SaleCreatePage />)
 
-    fireEvent.change(await screen.findByLabelText('محصول'), { target: { value: '1' } })
+    await selectProduct()
     fireEvent.change(screen.getByLabelText('سایز / نوع'), { target: { value: '4' } })
     fireEvent.click(screen.getByRole('button', { name: /افزودن به فاکتور/ }))
     fireEvent.change(screen.getByLabelText('تخفیف'), { target: { value: '1000000' } })
@@ -249,7 +295,7 @@ describe('dashboard, sales, and reports UI', () => {
   })
 
   it('shows the product image for an invoice item while creating a sale', async () => {
-    vi.mocked(getAllProducts).mockResolvedValueOnce([{
+    mockProducts([{
       id: 1,
       name: 'Air Max',
       description: '',
@@ -261,7 +307,7 @@ describe('dashboard, sales, and reports UI', () => {
     }])
     renderPage(<SaleCreatePage />)
 
-    fireEvent.change(await screen.findByLabelText('محصول'), { target: { value: '1' } })
+    await selectProduct()
     fireEvent.change(screen.getByLabelText('سایز / نوع'), { target: { value: '4' } })
     fireEvent.click(screen.getByRole('button', { name: /افزودن به فاکتور/ }))
 
@@ -269,10 +315,10 @@ describe('dashboard, sales, and reports UI', () => {
   })
 
   it('sends one full-amount payment for a normal sale', async () => {
-    vi.mocked(getAllProducts).mockResolvedValueOnce([checkoutProduct])
+    mockProducts([checkoutProduct])
     renderPage(<SaleCreatePage />)
 
-    fireEvent.change(await screen.findByLabelText('محصول'), { target: { value: '1' } })
+    await selectProduct()
     fireEvent.change(screen.getByLabelText('سایز / نوع'), { target: { value: '4' } })
     fireEvent.click(screen.getByRole('button', { name: /افزودن به فاکتور/ }))
     fireEvent.click(screen.getByRole('button', { name: /تکمیل فروش/ }))
@@ -285,10 +331,10 @@ describe('dashboard, sales, and reports UI', () => {
   })
 
   it('requires a customer before creating a Digipay draft', async () => {
-    vi.mocked(getAllProducts).mockResolvedValueOnce([checkoutProduct])
+    mockProducts([checkoutProduct])
     renderPage(<SaleCreatePage />)
 
-    fireEvent.change(await screen.findByLabelText('محصول'), { target: { value: '1' } })
+    await selectProduct()
     fireEvent.change(screen.getByLabelText('سایز / نوع'), { target: { value: '4' } })
     fireEvent.click(screen.getByRole('button', { name: /افزودن به فاکتور/ }))
     fireEvent.click(screen.getByRole('button', { name: 'پرداخت اقساطی' }))
@@ -301,15 +347,15 @@ describe('dashboard, sales, and reports UI', () => {
   })
 
   it('calculates and submits the Digipay split-payment payload', async () => {
-    vi.mocked(getAllProducts).mockResolvedValueOnce([checkoutProduct])
-    vi.mocked(getAllCustomers).mockResolvedValueOnce([checkoutCustomer])
+    mockProducts([checkoutProduct])
+    mockCustomers([checkoutCustomer])
     renderPage(<SaleCreatePage />)
 
-    fireEvent.change(await screen.findByLabelText('محصول'), { target: { value: '1' } })
+    await selectProduct()
     fireEvent.change(screen.getByLabelText('سایز / نوع'), { target: { value: '4' } })
     fireEvent.click(screen.getByRole('button', { name: /افزودن به فاکتور/ }))
     fireEvent.click(screen.getByRole('button', { name: 'پرداخت اقساطی' }))
-    fireEvent.change(screen.getByLabelText('مشتری *'), { target: { value: '7' } })
+    await selectCustomer()
     fireEvent.change(screen.getByLabelText('درصد کارمزد پرداخت اقساطی'), { target: { value: '5' } })
     fireEvent.change(screen.getByLabelText('مبلغ پرداخت اقساطی'), { target: { value: '10000000' } })
 
@@ -332,15 +378,15 @@ describe('dashboard, sales, and reports UI', () => {
   })
 
   it('sends only Digipay when it covers the final amount and rejects overpayment', async () => {
-    vi.mocked(getAllProducts).mockResolvedValueOnce([checkoutProduct])
-    vi.mocked(getAllCustomers).mockResolvedValueOnce([checkoutCustomer])
+    mockProducts([checkoutProduct])
+    mockCustomers([checkoutCustomer])
     renderPage(<SaleCreatePage />)
 
-    fireEvent.change(await screen.findByLabelText('محصول'), { target: { value: '1' } })
+    await selectProduct()
     fireEvent.change(screen.getByLabelText('سایز / نوع'), { target: { value: '4' } })
     fireEvent.click(screen.getByRole('button', { name: /افزودن به فاکتور/ }))
     fireEvent.click(screen.getByRole('button', { name: 'پرداخت اقساطی' }))
-    fireEvent.change(screen.getByLabelText('مشتری *'), { target: { value: '7' } })
+    await selectCustomer()
     fireEvent.change(screen.getByLabelText('درصد کارمزد پرداخت اقساطی'), { target: { value: '5' } })
     const amountInput = screen.getByLabelText('مبلغ پرداخت اقساطی')
     fireEvent.change(amountInput, { target: { value: '12600001' } })
@@ -358,11 +404,11 @@ describe('dashboard, sales, and reports UI', () => {
   })
 
   it('deletes the temporary draft when checkout fails', async () => {
-    vi.mocked(getAllProducts).mockResolvedValueOnce([checkoutProduct])
+    mockProducts([checkoutProduct])
     vi.mocked(completeSale).mockRejectedValueOnce(new Error('پرداخت نامعتبر است.'))
     renderPage(<SaleCreatePage />)
 
-    fireEvent.change(await screen.findByLabelText('محصول'), { target: { value: '1' } })
+    await selectProduct()
     fireEvent.change(screen.getByLabelText('سایز / نوع'), { target: { value: '4' } })
     fireEvent.click(screen.getByRole('button', { name: /افزودن به فاکتور/ }))
     fireEvent.click(screen.getByRole('button', { name: /تکمیل فروش/ }))
@@ -372,14 +418,14 @@ describe('dashboard, sales, and reports UI', () => {
   })
 
   it('keeps Digipay and cash receipts separate from credit', async () => {
-    vi.mocked(getAllProducts).mockResolvedValueOnce([checkoutProduct])
-    vi.mocked(getAllCustomers).mockResolvedValueOnce([checkoutCustomer])
+    mockProducts([checkoutProduct])
+    mockCustomers([checkoutCustomer])
     renderPage(<SaleCreatePage />)
-    fireEvent.change(await screen.findByLabelText('محصول'), { target: { value: '1' } })
+    await selectProduct()
     fireEvent.change(screen.getByLabelText('سایز / نوع'), { target: { value: '4' } })
     fireEvent.click(screen.getByRole('button', { name: /افزودن به فاکتور/ }))
     fireEvent.click(screen.getByRole('button', { name: 'پرداخت اقساطی' }))
-    fireEvent.change(screen.getByLabelText('مشتری *'), { target: { value: '7' } })
+    await selectCustomer()
     fireEvent.change(screen.getByLabelText('درصد کارمزد پرداخت اقساطی'), { target: { value: '5' } })
     fireEvent.change(screen.getByLabelText('مبلغ پرداخت اقساطی'), { target: { value: '10000000' } })
     fireEvent.change(screen.getByLabelText('مانده نسیه'), { target: { value: '2000000' } })

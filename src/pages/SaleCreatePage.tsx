@@ -1,14 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, Box, LoaderCircle, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { MoneyInWords } from '../components/UI'
-import { getAllCustomers } from '../features/customers/customersApi'
-import { getAllProducts } from '../features/products/productApi'
+import { getCustomers } from '../features/customers/customersApi'
+import { getProducts } from '../features/products/productApi'
+import { SalePicker } from '../features/sales/SalePicker'
 import { addSaleItem, completeSale, createDraftSale, deleteDraftSale } from '../features/sales/salesApi'
 import { resolveImageUrl } from '../lib/image'
 import { variantSizeLabel } from '../lib/variant'
-import type { CompleteSaleInput, ProductVariant, Sale, SalePaymentMethod } from '../types/api'
+import type { CompleteSaleInput, Customer, Product, ProductVariant, Sale, SalePaymentMethod } from '../types/api'
 
 type CartItem = { variant: ProductVariant; productName: string; productImage: string | null; quantity: number; discount: number }
 type NormalPaymentMethod = Exclude<SalePaymentMethod, 'digipay'>
@@ -18,11 +19,10 @@ const normalPaymentLabels: Record<NormalPaymentMethod, string> = { cash: 'نقد
 export function SaleCreatePage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { data: products, isPending: productsPending } = useQuery({ queryKey: ['products', 'sale-picker'], queryFn: getAllProducts })
-  const { data: customers } = useQuery({ queryKey: ['customers', 'sale-picker'], queryFn: getAllCustomers, retry: false })
   const [cart, setCart] = useState<CartItem[]>([])
-  const [selection, setSelection] = useState({ product: '', variant: '', quantity: 1 })
-  const [customer, setCustomer] = useState('')
+  const [selection, setSelection] = useState({ variant: '', quantity: 1 })
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
+  const [customer, setCustomer] = useState<Customer | null>(null)
   const [channel, setChannel] = useState<Sale['channel']>('store')
   const [paymentMode, setPaymentMode] = useState<'normal' | 'digipay'>('normal')
   const [normalPayment, setNormalPayment] = useState<NormalPaymentMethod>('card')
@@ -30,7 +30,6 @@ export function SaleCreatePage() {
   const [digipayAmountInput, setDigipayAmountInput] = useState('')
   const [creditInput, setCreditInput] = useState('')
   const [error, setError] = useState('')
-  const selectedProduct = products?.find((product) => product.id === Number(selection.product))
   const subtotal = useMemo(() => cart.reduce((sum, item) => sum + Number(item.variant.sale_price) * item.quantity - item.discount, 0), [cart])
   const markupPercent = Number(digipayMarkupPercent)
   const markupAmount = paymentMode === 'digipay' && Number.isFinite(markupPercent) ? Math.round(subtotal * markupPercent / 100) : 0
@@ -84,7 +83,7 @@ export function SaleCreatePage() {
         paymentMethod = completeInput.payments?.length ? 'mixed' : 'credit'
       }
 
-      const draft = await createDraftSale({ customer: customer ? Number(customer) : null, channel, payment_method: paymentMethod })
+      const draft = await createDraftSale({ customer: customer?.id ?? null, channel, payment_method: paymentMethod })
       try {
         for (const item of cart) await addSaleItem(draft.id, { variant: item.variant.id, quantity: item.quantity, discount: item.discount })
         return await completeSale(draft.id, completeInput)
@@ -105,15 +104,13 @@ export function SaleCreatePage() {
       <div className="subpage-heading"><Link to="/sales" aria-label="بازگشت"><ArrowRight /></Link><div><h2>ثبت فروش جدید</h2><p>کالاهای فاکتور و اطلاعات پرداخت را وارد کنید.</p></div></div>
       <section className="sale-builder card">
         <h3>افزودن کالا</h3>
-        {productsPending ? <div className="mini-loading"><LoaderCircle className="spin" /></div> : <>
-          <label>محصول<select value={selection.product} onChange={(event) => setSelection({ product: event.target.value, variant: '', quantity: 1 })}><option value="">انتخاب محصول</option>{products?.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}</select></label>
+        <SalePicker label="انتخاب محصول" placeholder="جستجوی نام محصول…" queryScope="products" fetchPage={getProducts} getLabel={(product) => product.name} selected={selectedProduct} onSelect={(product) => { setSelectedProduct(product); setSelection({ variant: '', quantity: 1 }); setError('') }} />
           <div className="form-row"><label>سایز / نوع<select value={selection.variant} onChange={(event) => setSelection((current) => ({ ...current, variant: event.target.value }))}><option value="">انتخاب مورد</option>{selectedProduct?.variants.map((variant) => <option key={variant.id} value={variant.id}>{variantSizeLabel(variant.size)} — موجودی {variant.current_stock.toLocaleString('fa-IR')}</option>)}</select></label><label>تعداد<input type="number" min="1" value={selection.quantity} onChange={(event) => setSelection((current) => ({ ...current, quantity: Math.max(1, Number(event.target.value)) }))} /></label></div>
-        </>}
       </section>
 
       <section className="sale-details card">
         <h3>اطلاعات مشتری</h3>
-        <label>{paymentMode === 'digipay' || creditAmount > 0 ? 'مشتری *' : 'مشتری (اختیاری)'}<select value={customer} onChange={(event) => setCustomer(event.target.value)}><option value="">بدون مشتری</option>{customers?.map((item) => <option key={item.id} value={item.id}>{item.full_name} — {item.phone_number}</option>)}</select></label>
+        <SalePicker label={paymentMode === 'digipay' || creditAmount > 0 ? 'انتخاب مشتری (الزامی)' : 'انتخاب مشتری (اختیاری)'} placeholder="جستجوی نام یا شماره مشتری…" queryScope="customers" fetchPage={getCustomers} getLabel={(item) => `${item.full_name} — ${item.phone_number}`} selected={customer} onSelect={(item) => { setCustomer(item); setError('') }} clearLabel="بدون مشتری" />
         <label>کانال فروش<select value={channel} onChange={(event) => setChannel(event.target.value as Sale['channel'])}><option value="store">حضوری</option><option value="instagram">اینستاگرام</option><option value="website">وب‌سایت</option><option value="referral">معرفی</option><option value="other">سایر</option></select></label>
       </section>
 
@@ -129,7 +126,7 @@ export function SaleCreatePage() {
         {paymentMode === 'normal' && creditAmount > 0 && <p>مبلغ دریافتی با {normalPaymentLabels[normalPayment]}: {Math.max(0, remainingAmount).toLocaleString('fa-IR')} تومان</p>}
       </section>
 
-      {!productsPending && <button type="button" className="secondary-button" onClick={addToCart}><Plus /> افزودن به فاکتور</button>}
+      <button type="button" className="secondary-button" onClick={addToCart}><Plus /> افزودن به فاکتور</button>
 
       <section className="cart-section">
         <h3>اقلام فاکتور <span>{cart.length.toLocaleString('fa-IR')}</span></h3>

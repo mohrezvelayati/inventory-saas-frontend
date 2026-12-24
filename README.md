@@ -49,6 +49,7 @@ from `/*` to `/index.html` preserves direct navigation to React Router paths.
 - Django API integration through TanStack Query
 - Product and variant creation
 - Draft sale, line items and checkout flow
+- Searchable, server-paginated product and customer pickers in sale creation
 - Partial and full credit checkout, open-debt filter, and retry-safe repayment recording
 - Customer-linked wanted-product requests with per-request history
 - Customer, inventory, category and member management

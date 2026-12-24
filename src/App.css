@@ -197,6 +197,15 @@
 @media (min-width:680px) { .modal-backdrop { align-items: center; }.modal-sheet { border-radius: 25px; max-width: 480px; } }
 
 .sale-create-page { gap: 14px; padding-bottom: 130px; }
+.sale-picker, .sale-picker-panel { display: grid; gap: 8px; }
+.sale-picker-panel { padding: 8px; border: 1px solid var(--line); border-radius: 12px; }
+.sale-picker-panel label.search-box { flex-direction: row; }
+.sale-picker-panel .search-box input { min-width: 0; width: 100%; font-size: 16px; border: 0; padding: 0; }
+.sale-picker-panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 240px; overflow-y: auto; }
+.sale-picker-panel li button { width: 100%; height: auto; min-height: 44px; padding: 6px; }
+.sale-picker-panel nav { display: flex; gap: 8px; }
+.sale-picker-panel nav button { flex: 1; }
+.sale-picker-panel button[aria-pressed="true"] { border-color: var(--primary); }
 .payment-mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 4px; border-radius: 12px; background: #f3effc; }
 .payment-mode-tabs button { min-height: 42px; border: 0; border-radius: 9px; color: var(--muted); background: transparent; font-size: 10px; }
 .payment-mode-tabs button.active { color: var(--primary); background: white; box-shadow: 0 3px 12px rgba(72,35,142,.1); font-weight: 700; }
