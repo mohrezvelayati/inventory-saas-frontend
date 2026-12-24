@@ -8,6 +8,7 @@ const permissionCodes: PermissionCode[] = [
   'manage_customers',
   'manage_inventory',
   'manage_members',
+  'manage_sms',
   'manage_wanted',
   'view_dashboard',
   'view_inventory',
@@ -15,6 +16,10 @@ const permissionCodes: PermissionCode[] = [
 ]
 
 describe('permissionCopy', () => {
+  it('labels the SMS capability in Persian', () => {
+    expect(getPermissionCopy({ id: 1, code: 'manage_sms', name: 'Manage SMS' }).title).toBe('مدیریت پیامک‌ها')
+  })
+
   it('provides Persian title and description for every permission', () => {
     for (const [index, code] of permissionCodes.entries()) {
       const copy = getPermissionCopy({ id: index + 1, code, name: 'English API name' })

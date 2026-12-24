@@ -2,13 +2,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ManagerGate } from '../features/auth/AuthGate'
+import App from '../App'
+import { getDashboard } from '../features/dashboard/dashboardApi'
 import { AuthContext, type AuthContextValue } from '../features/auth/auth-context'
 import { createSmsCampaign, getSmsAudience, getSmsCampaignRecipients, getSmsCampaigns, getSmsEvents, getSmsSettings, updateSmsSettings } from '../features/notifications/smsApi'
 import { ApiError } from '../lib/api'
 import type { CurrentUser, SmsAudienceCustomer, SmsCampaign, SmsCampaignRecipient, SmsEvent, SmsSettings } from '../types/api'
-import { MorePage } from './MorePage'
 import { SmsSettingsPage } from './SmsSettingsPage'
+
+vi.mock('../features/dashboard/dashboardApi', () => ({ getDashboard: vi.fn() }))
 
 vi.mock('../features/notifications/smsApi', () => ({
   createSmsCampaign: vi.fn(),
@@ -81,21 +83,21 @@ const recipient: SmsCampaignRecipient = {
   created_at: '2026-11-29T08:00:00Z',
 }
 
-function user(role: 'manager' | 'seller'): CurrentUser {
+function user(role: 'manager' | 'seller', canManageSms: boolean): CurrentUser {
   return {
     id: 1,
     username: role,
     full_name: role === 'manager' ? 'مدیر' : 'فروشنده',
     phone_number: '09123456789',
     is_demo: false,
-    membership: { id: 1, role, permissions: role === 'manager' ? ['manage_members'] : ['view_sales'], store: { id: 1, name: 'فروشگاه تست' } },
+    membership: { id: 1, role, permissions: [...(role === 'manager' ? ['manage_members' as const] : ['view_sales' as const]), ...(canManageSms ? ['manage_sms' as const] : [])], store: { id: 1, name: 'فروشگاه تست' } },
   }
 }
 
-function renderWithAuth(content: React.ReactNode, role: 'manager' | 'seller' = 'manager') {
+function renderWithAuth(content: React.ReactNode, role: 'manager' | 'seller' = 'manager', canManageSms = role === 'manager', path = '/') {
   const auth: AuthContextValue = {
     status: 'authenticated',
-    user: user(role),
+    user: user(role, canManageSms),
     login: vi.fn(),
     loginDemo: vi.fn(),
     logout: vi.fn(),
@@ -104,19 +106,20 @@ function renderWithAuth(content: React.ReactNode, role: 'manager' | 'seller' = '
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
       <AuthContext.Provider value={auth}>
-        <MemoryRouter>{content}</MemoryRouter>
+        <MemoryRouter initialEntries={[path]}>{content}</MemoryRouter>
       </AuthContext.Provider>
     </QueryClientProvider>,
   )
 }
 
-function renderPage(role: 'manager' | 'seller' = 'manager') {
-  return renderWithAuth(<ManagerGate><SmsSettingsPage /></ManagerGate>, role)
+function renderPage() {
+  return renderWithAuth(<SmsSettingsPage />)
 }
 
 describe('SmsSettingsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(getDashboard).mockRejectedValue(new Error('Dashboard is not needed for SMS'))
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     vi.mocked(getSmsSettings).mockResolvedValue(settings)
     vi.mocked(getSmsEvents).mockResolvedValue({ count: 21, next: '/page=2', previous: null, results: events })
@@ -278,17 +281,25 @@ describe('SmsSettingsPage', () => {
     expect(screen.getByText('خطای تاریخچه')).toBeInTheDocument()
   })
 
-  it('blocks the page and hides navigation for a non-manager', async () => {
-    renderPage('seller')
-    expect(screen.getByText('این بخش مخصوص مدیر فروشگاه است')).toBeInTheDocument()
-    expect(getSmsSettings).not.toHaveBeenCalled()
-
-    renderWithAuth(<MorePage />, 'seller')
-    expect(screen.queryByRole('link', { name: /پیامک‌ها/ })).not.toBeInTheDocument()
+  it.each(['manager', 'seller'] as const)('shows both SMS links and opens the page for a permitted %s', async (role) => {
+    renderWithAuth(<App />, role, true, '/more')
+    const moreLink = within(screen.getByRole('main')).getByRole('link', { name: /پیامک‌ها/ })
+    expect(moreLink).toHaveAttribute('href', '/settings/sms')
+    fireEvent.click(screen.getByRole('button', { name: 'باز کردن منو' }))
+    const sidebarLink = within(screen.getByRole('complementary', { name: 'منو' })).getByRole('link', { name: 'پیامک‌ها' })
+    expect(sidebarLink).toHaveAttribute('href', '/settings/sms')
+    fireEvent.click(sidebarLink)
+    expect(await screen.findByText(settings.preview)).toBeInTheDocument()
   })
 
-  it('shows the SMS navigation link for a manager', () => {
-    renderWithAuth(<MorePage />)
-    expect(screen.getByRole('link', { name: /پیامک‌ها/ })).toHaveAttribute('href', '/settings/sms')
+  it('hides both SMS links and blocks direct navigation without manage_sms', () => {
+    const { unmount } = renderWithAuth(<App />, 'seller', false, '/more')
+    fireEvent.click(screen.getByRole('button', { name: 'باز کردن منو' }))
+    expect(screen.queryByRole('link', { name: /پیامک‌ها/ })).not.toBeInTheDocument()
+    unmount()
+
+    renderWithAuth(<App />, 'seller', false, '/settings/sms')
+    expect(screen.getByText('به این بخش دسترسی ندارید')).toBeInTheDocument()
+    expect(getSmsSettings).not.toHaveBeenCalled()
   })
 })

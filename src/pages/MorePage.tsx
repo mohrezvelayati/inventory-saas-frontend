@@ -10,7 +10,7 @@ const menuItems: { title: string; subtitle: string; icon: typeof UsersRound; ton
   { title: 'دسته‌بندی‌ها', subtitle: 'مدیریت دسته‌بندی محصولات', icon: Grid2X2, tone: 'purple', to: '/categories', permissions: ['manage_catalog'] },
   { title: 'کاربران و نقش‌ها', subtitle: 'مدیریت کارکنان و دسترسی‌ها', icon: ShieldCheck, tone: 'blue', to: '/members', permissions: ['manage_members'] },
   { title: 'تنظیمات فروشگاه', subtitle: 'ویرایش اطلاعات فروشگاه', icon: Settings, tone: 'orange', to: '/settings/store', role: 'manager' },
-  { title: 'پیامک‌ها', subtitle: 'تنظیم پیگیری فروش و مشاهده تاریخچه', icon: MessageSquareText, tone: 'purple', to: '/settings/sms', role: 'manager' },
+  { title: 'پیامک‌ها', subtitle: 'تنظیم پیگیری فروش و مشاهده تاریخچه', icon: MessageSquareText, tone: 'purple', to: '/settings/sms', permissions: ['manage_sms'] },
   { title: 'پشتیبانی', subtitle: 'راهنما و ارتباط با تیم پشتیبانی', icon: Headphones, tone: 'purple', to: '/more' },
 ]
 

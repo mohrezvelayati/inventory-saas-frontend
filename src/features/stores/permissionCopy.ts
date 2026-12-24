@@ -26,6 +26,10 @@ const permissionCopy: Record<PermissionCode, PermissionCopy> = {
     title: 'مدیریت کاربران و نقش‌ها',
     description: 'مدیریت اعضای فروشگاه و دسترسی‌های آن‌ها',
   },
+  manage_sms: {
+    title: 'مدیریت پیامک‌ها',
+    description: 'تنظیم پیامک‌های پیگیری، ارسال کمپین و مشاهده تاریخچه',
+  },
   manage_wanted: {
     title: 'مدیریت درخواست‌ها',
     description: 'ثبت و مدیریت درخواست کالاهای ناموجود',
