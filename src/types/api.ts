@@ -8,6 +8,7 @@ export type PermissionCode =
   | 'manage_wanted'
   | 'view_dashboard'
   | 'manage_members'
+  | 'manage_sms'
 
 export type Store = {
   id: number

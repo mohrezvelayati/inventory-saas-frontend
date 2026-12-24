@@ -41,7 +41,7 @@ function App() {
         <Route path="/members" element={<PermissionGate anyOf={['manage_members']}><MembersPage /></PermissionGate>} />
         <Route path="/profile" element={<ProfileSettingsPage />} />
         <Route path="/settings/store" element={<ManagerGate><StoreSettingsPage /></ManagerGate>} />
-        <Route path="/settings/sms" element={<ManagerGate><SmsSettingsPage /></ManagerGate>} />
+        <Route path="/settings/sms" element={<PermissionGate anyOf={['manage_sms']}><SmsSettingsPage /></PermissionGate>} />
         <Route path="/reports" element={<PermissionGate anyOf={['view_dashboard']}><ReportsPage /></PermissionGate>} />
         <Route path="/notifications" element={<PermissionGate anyOf={['view_dashboard']}><NotificationsPage /></PermissionGate>} />
       </Route>
