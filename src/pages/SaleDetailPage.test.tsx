@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getSale, recordCreditRepayment } from '../features/sales/salesApi'
+import { cancelSale, getSale, recordCreditRepayment } from '../features/sales/salesApi'
 import { AuthContext } from '../features/auth/auth-context'
 import type { Sale } from '../types/api'
 import { SaleDetailPage } from './DetailPages'
@@ -10,6 +10,7 @@ import { SaleDetailPage } from './DetailPages'
 vi.mock('../features/sales/salesApi', async (importOriginal) => ({
   ...await importOriginal<typeof import('../features/sales/salesApi')>(),
   getSale: vi.fn(),
+  cancelSale: vi.fn(),
   recordCreditRepayment: vi.fn(),
 }))
 
@@ -37,8 +38,9 @@ const completedSale: Sale = {
 
 function renderPage(sale: Sale, canCreateSale = true) {
   vi.mocked(getSale).mockResolvedValue(sale)
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={queryClient}>
       <AuthContext.Provider value={{
         status: 'authenticated',
         user: { id: 1, username: 'seller', full_name: 'فروشنده', phone_number: '', is_demo: false, membership: { id: 1, role: 'seller', store: { id: 1, name: 'فروشگاه' }, permissions: canCreateSale ? ['create_sale'] : ['view_sales'] } },
@@ -48,6 +50,7 @@ function renderPage(sale: Sale, canCreateSale = true) {
       </MemoryRouter></AuthContext.Provider>
     </QueryClientProvider>,
   )
+  return queryClient
 }
 
 describe('SaleDetailPage completion time', () => {
@@ -112,7 +115,9 @@ describe('SaleDetailPage completion time', () => {
 
   it('reuses the UUID when retrying the same receipt and refreshes the balance', async () => {
     const sale = { ...completedSale, credit_amount: '2000000', paid_amount: '3800000', outstanding_amount: '2000000' }
-    renderPage(sale)
+    const queryClient = renderPage(sale)
+    queryClient.setQueryData(['sales', 'debtors', 1], [])
+    queryClient.setQueryData(['sales', 'debtor-invoices', sale.customer, 1], [])
     vi.mocked(recordCreditRepayment)
       .mockRejectedValueOnce(new Error('پاسخ دریافت نشد'))
       .mockImplementationOnce(async (_id, input) => {
@@ -131,5 +136,21 @@ describe('SaleDetailPage completion time', () => {
     await waitFor(() => expect(screen.getByText('مانده نسیه').parentElement).toHaveTextContent(/^مانده نسیه۰ تومان$/))
     expect(recordCreditRepayment).toHaveBeenNthCalledWith(2, 12, request)
     expect(screen.queryByRole('button', { name: 'ثبت دریافت' })).not.toBeInTheDocument()
+    expect(queryClient.getQueryState(['sales', 'debtors', 1])?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(['sales', 'debtor-invoices', sale.customer, 1])?.isInvalidated).toBe(true)
+  })
+
+  it('invalidates cached debtors when cancelling a completed sale', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    vi.mocked(cancelSale).mockResolvedValue({ message: 'ok' })
+    const queryClient = renderPage(completedSale)
+    queryClient.setQueryData(['sales', 'debtors', 1], [])
+    try {
+      fireEvent.click(await screen.findByRole('button', { name: /لغو فروش و بازگردانی موجودی/ }))
+      await waitFor(() => expect(queryClient.getQueryState(['sales', 'debtors', 1])?.isInvalidated).toBe(true))
+      expect(cancelSale).toHaveBeenCalledWith(12)
+    } finally {
+      confirm.mockRestore()
+    }
   })
 })

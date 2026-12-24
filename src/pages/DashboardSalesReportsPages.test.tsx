@@ -6,8 +6,8 @@ import { AuthContext, type AuthContextValue } from '../features/auth/auth-contex
 import { getDashboard, getReports } from '../features/dashboard/dashboardApi'
 import { getCustomers } from '../features/customers/customersApi'
 import { getProducts } from '../features/products/productApi'
-import { addSaleItem, completeSale, createDraftSale, deleteDraftSale, getSales } from '../features/sales/salesApi'
-import type { Customer, Product, Sale } from '../types/api'
+import { addSaleItem, completeSale, createDraftSale, deleteDraftSale, getSaleDebtors, getSales } from '../features/sales/salesApi'
+import type { Customer, PermissionCode, Product, Sale } from '../types/api'
 import { HomePage } from './HomePage'
 import { ReportsPage } from './ReportsPage'
 import { SaleCreatePage } from './SaleCreatePage'
@@ -22,6 +22,7 @@ vi.mock('../features/sales/salesApi', async (importOriginal) => ({
   completeSale: vi.fn(),
   createDraftSale: vi.fn(),
   deleteDraftSale: vi.fn(),
+  getSaleDebtors: vi.fn(),
   getSales: vi.fn(),
 }))
 
@@ -109,10 +110,10 @@ async function selectCustomer() {
   fireEvent.click(await screen.findByRole('button', { name: /علی احمدی/ }))
 }
 
-function renderPage(page: React.ReactNode, withAuth = false) {
+function renderPage(page: React.ReactNode, withAuth = false, permissions: PermissionCode[] = ['view_dashboard', 'view_sales'], path = '/') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const content = <QueryClientProvider client={queryClient}><MemoryRouter>{page}</MemoryRouter></QueryClientProvider>
-  if (!withAuth) return render(content)
+  const content = <QueryClientProvider client={queryClient}><MemoryRouter initialEntries={[path]}>{page}</MemoryRouter></QueryClientProvider>
+  if (!withAuth) { render(content); return queryClient }
   const auth: AuthContextValue = {
     status: 'authenticated',
     user: {
@@ -121,14 +122,15 @@ function renderPage(page: React.ReactNode, withAuth = false) {
       full_name: 'مدیر',
       phone_number: '09123456789',
       is_demo: false,
-      membership: { id: 1, role: 'manager', permissions: ['view_dashboard'], store: { id: 1, name: 'فروشگاه تست' } },
+      membership: { id: 1, role: 'manager', permissions, store: { id: 1, name: 'فروشگاه تست' } },
     },
     login: vi.fn(),
     loginDemo: vi.fn(),
     logout: vi.fn(),
     refreshUser: vi.fn(),
   }
-  return render(<AuthContext.Provider value={auth}>{content}</AuthContext.Provider>)
+  render(<AuthContext.Provider value={auth}>{content}</AuthContext.Provider>)
+  return queryClient
 }
 
 describe('dashboard, sales, and reports UI', () => {
@@ -137,6 +139,7 @@ describe('dashboard, sales, and reports UI', () => {
     vi.mocked(getDashboard).mockResolvedValue(dashboard)
     vi.mocked(getReports).mockResolvedValue(report)
     vi.mocked(getSales).mockResolvedValue({ count: 0, next: null, previous: null, results: [] })
+    vi.mocked(getSaleDebtors).mockResolvedValue(resultPage([]))
     vi.mocked(getProducts).mockResolvedValue(resultPage([]))
     vi.mocked(getCustomers).mockResolvedValue(resultPage([]))
     vi.mocked(createDraftSale).mockResolvedValue(draftSale)
@@ -159,7 +162,7 @@ describe('dashboard, sales, and reports UI', () => {
   })
 
   it('removes the floating plus button from the sales list', async () => {
-    renderPage(<SalesPage />)
+    renderPage(<SalesPage />, true)
 
     await screen.findByText(/فروش‌ها/)
     expect(screen.queryByLabelText('ثبت فروش')).not.toBeInTheDocument()
@@ -168,7 +171,7 @@ describe('dashboard, sales, and reports UI', () => {
 
   it('shows store sale numbers while keeping internal ids in links', async () => {
     vi.mocked(getSales).mockResolvedValueOnce({ count: 2, next: null, previous: null, results: [completedSale, draftSale] })
-    renderPage(<SalesPage />)
+    renderPage(<SalesPage />, true)
 
     const completedLink = await screen.findByRole('link', { name: /فروش #۳/ })
     expect(completedLink).toHaveAttribute('href', '/sales/12')
@@ -178,7 +181,7 @@ describe('dashboard, sales, and reports UI', () => {
 
   it('shows Digipay and mixed payment labels in the sales list', async () => {
     vi.mocked(getSales).mockResolvedValueOnce({ count: 2, next: null, previous: null, results: [{ ...completedSale, payment_method: 'mixed' }, { ...draftSale, payment_method: 'digipay' }] })
-    renderPage(<SalesPage />)
+    renderPage(<SalesPage />, true)
 
     expect(await screen.findByText('پرداخت: ترکیبی')).toBeInTheDocument()
     expect(screen.getByText('پرداخت: پرداخت اقساطی')).toBeInTheDocument()
@@ -189,10 +192,51 @@ describe('dashboard, sales, and reports UI', () => {
       count: outstanding ? 1 : 0, next: null, previous: null,
       results: outstanding ? [{ ...completedSale, customer_name: 'علی احمدی', outstanding_amount: '2000000' }] : [],
     }))
-    renderPage(<SalesPage />)
+    renderPage(<SalesPage />, true)
     fireEvent.click(screen.getByRole('button', { name: 'بدهی‌های باز' }))
     expect(await screen.findByText('علی احمدی · مانده: ۲٬۰۰۰٬۰۰۰ تومان')).toBeInTheDocument()
     expect(getSales).toHaveBeenLastCalledWith(expect.objectContaining({ outstanding: true, page: 1 }))
+  })
+
+  it('preserves the server order and totals, paginates debtors, and opens only the selected customer’s open invoices', async () => {
+    const first = { customer_id: 7, customer_name: 'علی احمدی', outstanding_amount: '9007199254740993', open_invoice_count: 2 }
+    const second = { customer_id: 8, customer_name: 'مریم حسینی', outstanding_amount: '2000000', open_invoice_count: 1 }
+    vi.mocked(getSaleDebtors).mockImplementation(async (page) => ({ ...resultPage(page === 1 ? [first, second] : [second]), count: 21 }))
+    vi.mocked(getSales).mockImplementation(async (filters) => resultPage(filters?.customerId === 8 ? [{ ...completedSale, customer_name: second.customer_name, outstanding_amount: '2000000' }] : []))
+    renderPage(<SalesPage />, true, ['view_sales', 'manage_customers'])
+    expect(getSaleDebtors).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'مشتریان بدهکار' }))
+    const region = within(await screen.findByRole('region', { name: 'مشتریان بدهکار' }))
+    const rows = await region.findAllByRole('link')
+    expect(rows[0]).toHaveTextContent('علی احمدی')
+    expect(rows[0]).toHaveTextContent('۹٬۰۰۷٬۱۹۹٬۲۵۴٬۷۴۰٬۹۹۳')
+    expect(rows[0]).toHaveTextContent('۲ فاکتور باز')
+    expect(rows[1]).toHaveTextContent('مریم حسینی')
+    fireEvent.click(region.getByRole('navigation', { name: 'صفحه‌بندی' }).querySelector('button:last-child')!)
+    await waitFor(() => expect(getSaleDebtors).toHaveBeenLastCalledWith(2))
+    fireEvent.click(await screen.findByRole('link', { name: /مریم حسینی/ }))
+    expect(await screen.findByRole('link', { name: /فاکتور #۳/ })).toHaveAttribute('href', '/sales/12')
+    expect(getSales).toHaveBeenLastCalledWith({ customerId: 8, outstanding: true, page: 1 })
+    expect(screen.getByRole('link', { name: 'پرونده مشتری' })).toHaveAttribute('href', '/customers/8')
+  })
+
+  it('does not request debtors or invoices through a direct URL without view_sales', () => {
+    renderPage(<SalesPage />, true, ['create_sale', 'manage_customers'], '/sales?view=debtors&customer_id=7')
+    expect(screen.getByText('به فهرست مشتریان بدهکار دسترسی ندارید.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'مشتریان بدهکار' })).not.toBeInTheDocument()
+    expect(getSaleDebtors).not.toHaveBeenCalled()
+    expect(getSales).not.toHaveBeenCalled()
+  })
+
+  it('shows no customer-file link to a sales viewer without manage_customers', async () => {
+    renderPage(<SalesPage />, true, ['view_sales'], '/sales?view=debtors&customer_id=7')
+    expect(await screen.findByText('این مشتری فاکتور بازی ندارد.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'پرونده مشتری' })).not.toBeInTheDocument()
+  })
+
+  it('shows an empty state when there are no debtors', async () => {
+    renderPage(<SalesPage />, true, ['view_sales'], '/sales?view=debtors')
+    expect(await screen.findByText('هیچ مشتری بدهکاری وجود ندارد')).toBeInTheDocument()
   })
 
   it.each([
@@ -420,7 +464,8 @@ describe('dashboard, sales, and reports UI', () => {
   it('keeps Digipay and cash receipts separate from credit', async () => {
     mockProducts([checkoutProduct])
     mockCustomers([checkoutCustomer])
-    renderPage(<SaleCreatePage />)
+    const queryClient = renderPage(<SaleCreatePage />)
+    queryClient.setQueryData(['sales', 'debtors', 1], resultPage([]))
     await selectProduct()
     fireEvent.change(screen.getByLabelText('سایز / نوع'), { target: { value: '4' } })
     fireEvent.click(screen.getByRole('button', { name: /افزودن به فاکتور/ }))
@@ -435,5 +480,6 @@ describe('dashboard, sales, and reports UI', () => {
       credit_amount: '2000000',
       payments: [{ method: 'digipay', amount: '10000000' }, { method: 'cash', amount: '600000' }],
     }))
+    await waitFor(() => expect(queryClient.getQueryState(['sales', 'debtors', 1])?.isInvalidated).toBe(true))
   })
 })

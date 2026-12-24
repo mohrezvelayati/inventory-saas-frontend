@@ -1,10 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { completeSale, getSales, recordCreditRepayment } from './salesApi'
+import { completeSale, getSaleDebtors, getSales, recordCreditRepayment } from './salesApi'
 
 describe('sales checkout API', () => {
   beforeEach(() => {
     sessionStorage.clear()
     vi.restoreAllMocks()
+  })
+
+  it('requests debtor pages and customer-scoped open invoices', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{}'))
+    await getSaleDebtors(2)
+    await getSales({ customerId: 7, outstanding: true })
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/v1/sales/debtors/?page=2',
+      '/api/v1/sales/?page=1&outstanding=true&customer_id=7',
+    ])
   })
 
   it('uses the outstanding filter and sends the receipt UUID unchanged', async () => {

@@ -78,7 +78,7 @@ export function AppShell() {
             <Menu size={24} />
           </button>
         )}
-        {!isHome && <h1>{titles[pathname] ?? (pathname.startsWith('/products/') ? 'جزئیات محصول' : pathname.startsWith('/sales/') ? 'جزئیات فروش' : 'فروشگاه')}</h1>}
+        {!isHome && <h1>{titles[pathname] ?? (pathname.startsWith('/products/') ? 'جزئیات محصول' : pathname.startsWith('/sales/') ? 'جزئیات فروش' : pathname.startsWith('/customers/') ? 'جزئیات مشتری' : 'فروشگاه')}</h1>}
                 <Link to="/notifications" className="notification-button" aria-label="اعلام‌ها" onClick={() => setDismissed(alertCount)}>
           <Bell size={25} />
           {showBellBadge && <span>{(unreadCount > 99 ? '99+' : unreadCount.toLocaleString('fa-IR'))}</span>}
