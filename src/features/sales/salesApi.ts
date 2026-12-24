@@ -1,5 +1,5 @@
 import { apiRequest } from '../../lib/api'
-import type { CompleteSaleInput, CreditRepayment, CreditRepaymentInput, PaginatedResponse, Sale, SaleDebtor, SaleItem } from '../../types/api'
+import type { CompleteSaleInput, CreditRepayment, CreditRepaymentInput, PaginatedResponse, Sale, SaleDebtor, SaleDebtSummary, SaleItem } from '../../types/api'
 
 export type SaleListFilters = {
   status?: string
@@ -30,6 +30,10 @@ export function getSale(id: number) {
 
 export function getSaleDebtors(page = 1) {
   return apiRequest<PaginatedResponse<SaleDebtor>>(`/sales/debtors/?page=${page}`)
+}
+
+export function getSaleDebtSummary() {
+  return apiRequest<SaleDebtSummary>('/sales/debtors/summary/')
 }
 
 export function cancelSale(id: number) {

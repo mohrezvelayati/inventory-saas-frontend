@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ReceiptText, UserRound } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Pagination } from '../components/UI'
-import { getSaleDebtors, getSales } from '../features/sales/salesApi'
+import { getSaleDebtors, getSaleDebtSummary, getSales } from '../features/sales/salesApi'
 import { useAuth } from '../features/auth/useAuth'
 
 const debtorsPath = '/sales/debtors'
@@ -30,18 +30,16 @@ export function SaleDebtors({ basePath = debtorsPath }: { basePath?: string }) {
 export function DebtorsOverview() {
   const { user } = useAuth()
   const allowed = user?.membership?.permissions.includes('view_sales') ?? false
-  const debtors = useQuery({ queryKey: debtorKey(1), queryFn: () => getSaleDebtors(1), enabled: allowed, retry: false })
+  const summary = useQuery({ queryKey: ['sales', 'debtors', 'summary', user?.membership?.store.id], queryFn: getSaleDebtSummary, enabled: allowed, retry: false })
   if (!allowed) return null
   return <section className="report-section card" aria-label="بدهی‌های باز مشتریان">
     <header><div><ReceiptText aria-hidden="true" /><span><strong>بدهی‌های باز مشتریان</strong><small>مانده فعلی فروشگاه، مستقل از بازه گزارش</small></span></div></header>
-    {debtors.isPending ? <p role="status">در حال دریافت بدهی‌ها…</p> :
-      debtors.isError ? <p role="alert">دریافت وضعیت بدهی‌ها ناموفق بود.</p> :
-      debtors.data.count === 0 ? <p>هیچ مشتری بدهکاری وجود ندارد</p> :
-      <div className="report-product-list debtor-overview-list">
-        <p>{debtors.data.count.toLocaleString('fa-IR')} مشتری بدهکار</p>
-        {debtors.data.results.slice(0, 3).map((item) => <div key={item.customer_id}>
-          <Link to={invoicePath(debtorsPath, item.customer_id)}>{item.customer_name}</Link><em>{money(item.outstanding_amount)} تومان</em>
-        </div>)}
+    {summary.isPending ? <p role="status">در حال دریافت بدهی‌ها…</p> :
+      summary.isError ? <p role="alert">دریافت وضعیت بدهی‌ها ناموفق بود.</p> :
+      <div className="inventory-report-grid">
+        <div><span>جمع مانده بدهی</span><strong>{money(summary.data.outstanding_amount)} تومان</strong></div>
+        <div><span>مشتریان بدهکار</span><strong>{summary.data.debtor_count.toLocaleString('fa-IR')}</strong></div>
+        <div><span>فاکتورهای باز</span><strong>{summary.data.open_invoice_count.toLocaleString('fa-IR')}</strong></div>
       </div>}
     <Link className="secondary-button" to={debtorsPath}>مشاهده مشتریان بدهکار</Link>
   </section>
