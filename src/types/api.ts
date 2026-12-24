@@ -122,6 +122,7 @@ export type SalePayment = {
 }
 
 export type CompleteSaleInput = {
+  credit_amount?: string
   digipay_markup_percent?: string
   payments?: Array<{
     method: SalePaymentMethod
@@ -129,18 +130,30 @@ export type CompleteSaleInput = {
   }>
 }
 
+export type CreditRepaymentInput = {
+  method: Exclude<SalePaymentMethod, 'digipay'>
+  amount: string
+  request_id: string
+}
+
+export type CreditRepayment = CreditRepaymentInput & { id: number; created_at: string }
+
 export type Sale = {
   id: number
   sale_number: number | null
   customer: number | null
   customer_name: string | null
   channel: 'store' | 'instagram' | 'website' | 'referral' | 'other'
-  payment_method: SalePaymentMethod | 'mixed'
+  payment_method: SalePaymentMethod | 'mixed' | 'credit'
   status: 'draft' | 'completed' | 'cancelled'
   items_amount: string
   digipay_markup_percent: string
   digipay_markup_amount: string
   total_amount: string
+  credit_amount: string
+  repaid_amount: string
+  paid_amount: string
+  outstanding_amount: string
   payments: SalePayment[]
   items: SaleItem[]
   created_at: string

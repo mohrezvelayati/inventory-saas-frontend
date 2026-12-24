@@ -28,6 +28,7 @@ export function SaleCreatePage() {
   const [normalPayment, setNormalPayment] = useState<NormalPaymentMethod>('card')
   const [digipayMarkupPercent, setDigipayMarkupPercent] = useState('')
   const [digipayAmountInput, setDigipayAmountInput] = useState('')
+  const [creditInput, setCreditInput] = useState('')
   const [error, setError] = useState('')
   const selectedProduct = products?.find((product) => product.id === Number(selection.product))
   const subtotal = useMemo(() => cart.reduce((sum, item) => sum + Number(item.variant.sale_price) * item.quantity - item.discount, 0), [cart])
@@ -35,7 +36,8 @@ export function SaleCreatePage() {
   const markupAmount = paymentMode === 'digipay' && Number.isFinite(markupPercent) ? Math.round(subtotal * markupPercent / 100) : 0
   const finalAmount = subtotal + markupAmount
   const digipayAmount = Math.round(Number(digipayAmountInput) || 0)
-  const remainingAmount = finalAmount - digipayAmount
+  const creditAmount = Number(creditInput)
+  const remainingAmount = finalAmount - creditAmount - (paymentMode === 'digipay' ? digipayAmount : 0)
 
   const addToCart = () => {
     const variant = selectedProduct?.variants.find((item) => item.id === Number(selection.variant))
@@ -52,17 +54,20 @@ export function SaleCreatePage() {
   const mutation = useMutation({
     mutationFn: async () => {
       if (!cart.length) throw new Error('حداقل یک کالا به فاکتور اضافه کنید.')
+      if (!Number.isSafeInteger(creditAmount) || creditAmount < 0 || creditAmount > finalAmount) throw new Error('مانده نسیه باید مبلغ صحیح و بین صفر تا مبلغ نهایی باشد.')
+      if (creditAmount > 0 && !customer) throw new Error('برای فروش نسیه، انتخاب مشتری الزامی است.')
       let paymentMethod: Sale['payment_method'] = normalPayment
       let completeInput: CompleteSaleInput = {
         digipay_markup_percent: '0',
-        payments: subtotal > 0 ? [{ method: normalPayment, amount: String(subtotal) }] : [],
+        payments: remainingAmount > 0 ? [{ method: normalPayment, amount: String(remainingAmount) }] : [],
       }
 
       if (paymentMode === 'digipay') {
         if (!customer) throw new Error('برای پرداخت اقساطی، انتخاب مشتری الزامی است.')
         if (!digipayMarkupPercent.trim() || !Number.isFinite(markupPercent) || markupPercent < 0 || markupPercent > 100) throw new Error('درصد کارمزد پرداخت اقساطی باید بین ۰ تا ۱۰۰ باشد.')
         if (!digipayAmountInput.trim() || !Number.isFinite(Number(digipayAmountInput)) || digipayAmount <= 0) throw new Error('مبلغ پرداخت اقساطی باید بیشتر از صفر باشد.')
-        if (digipayAmount > finalAmount || remainingAmount < 0) throw new Error('مبلغ پرداخت اقساطی نمی‌تواند بیشتر از مبلغ نهایی باشد.')
+        if (digipayAmount > finalAmount) throw new Error('مبلغ پرداخت اقساطی نمی‌تواند بیشتر از مبلغ نهایی باشد.')
+        if (remainingAmount < 0) throw new Error('مجموع مبلغ اقساطی و نسیه نمی‌تواند بیشتر از مبلغ نهایی باشد.')
 
         paymentMethod = remainingAmount > 0 ? 'mixed' : 'digipay'
         completeInput = {
@@ -72,6 +77,11 @@ export function SaleCreatePage() {
             ...(remainingAmount > 0 ? [{ method: 'cash', amount: String(remainingAmount) } as const] : []),
           ],
         }
+      }
+
+      if (creditAmount > 0) {
+        completeInput.credit_amount = String(creditAmount)
+        paymentMethod = completeInput.payments?.length ? 'mixed' : 'credit'
       }
 
       const draft = await createDraftSale({ customer: customer ? Number(customer) : null, channel, payment_method: paymentMethod })
@@ -103,7 +113,7 @@ export function SaleCreatePage() {
 
       <section className="sale-details card">
         <h3>اطلاعات مشتری</h3>
-        <label>{paymentMode === 'digipay' ? 'مشتری *' : 'مشتری (اختیاری)'}<select value={customer} onChange={(event) => setCustomer(event.target.value)}><option value="">بدون مشتری</option>{customers?.map((item) => <option key={item.id} value={item.id}>{item.full_name} — {item.phone_number}</option>)}</select></label>
+        <label>{paymentMode === 'digipay' || creditAmount > 0 ? 'مشتری *' : 'مشتری (اختیاری)'}<select value={customer} onChange={(event) => setCustomer(event.target.value)}><option value="">بدون مشتری</option>{customers?.map((item) => <option key={item.id} value={item.id}>{item.full_name} — {item.phone_number}</option>)}</select></label>
         <label>کانال فروش<select value={channel} onChange={(event) => setChannel(event.target.value as Sale['channel'])}><option value="store">حضوری</option><option value="instagram">اینستاگرام</option><option value="website">وب‌سایت</option><option value="referral">معرفی</option><option value="other">سایر</option></select></label>
       </section>
 
@@ -115,6 +125,8 @@ export function SaleCreatePage() {
           <label>مبلغ پرداخت اقساطی<input type="number" min="1" step="1" inputMode="numeric" value={digipayAmountInput} onChange={(event) => setDigipayAmountInput(event.target.value)} placeholder="مبلغ به تومان" /><MoneyInWords value={digipayAmountInput} /></label>
           <div className="digipay-summary"><div><span>مبلغ کارمزد پرداخت اقساطی</span><strong>{markupAmount.toLocaleString('fa-IR')} تومان</strong></div><div><span>مبلغ پرداخت اقساطی</span><strong>{digipayAmount.toLocaleString('fa-IR')} تومان</strong></div><div><span>مبلغ پرداخت نقدی</span><strong className={remainingAmount < 0 ? 'negative' : ''}>{remainingAmount.toLocaleString('fa-IR')} تومان</strong></div></div>
         </>}
+        <label>مانده نسیه<input type="number" min="0" step="1" inputMode="numeric" value={creditInput} onChange={(event) => setCreditInput(event.target.value)} placeholder="مبلغ به تومان" /><MoneyInWords value={creditInput} /></label>
+        {paymentMode === 'normal' && creditAmount > 0 && <p>مبلغ دریافتی با {normalPaymentLabels[normalPayment]}: {Math.max(0, remainingAmount).toLocaleString('fa-IR')} تومان</p>}
       </section>
 
       {!productsPending && <button type="button" className="secondary-button" onClick={addToCart}><Plus /> افزودن به فاکتور</button>}

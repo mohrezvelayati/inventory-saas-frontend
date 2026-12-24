@@ -8,8 +8,8 @@ import { useAuth } from '../features/auth/useAuth'
 import { ApiError } from '../lib/api'
 import { createImagePreviewUrl, resolveImageUrl } from '../lib/image'
 import { variantSizeLabel } from '../lib/variant'
-import { cancelSale, deleteDraftSale, getSale } from '../features/sales/salesApi'
-import type { Product, Sale, UpdateProductSalePriceInput } from '../types/api'
+import { cancelSale, deleteDraftSale, getSale, recordCreditRepayment } from '../features/sales/salesApi'
+import type { CreditRepaymentInput, Product, Sale, UpdateProductSalePriceInput } from '../types/api'
 
 const MAX_PRODUCT_IMAGE_SIZE = 5 * 1024 * 1024
 
@@ -172,10 +172,11 @@ function BulkSalePriceModal({ product, onClose, onSuccess }: { product: Product;
 }
 
 const saleStatus: Record<Sale['status'], { label: string; tone: string }> = { completed: { label: 'تکمیل‌شده', tone: 'success' }, draft: { label: 'پیش‌نویس', tone: 'neutral' }, cancelled: { label: 'لغو شده', tone: 'danger' } }
-const salePaymentLabels: Record<Sale['payment_method'], string> = { cash: 'نقد', card: 'کارت پوز', online: 'کارت به کارت', digipay: 'پرداخت اقساطی', mixed: 'ترکیبی' }
+const salePaymentLabels: Record<Sale['payment_method'], string> = { cash: 'نقد', card: 'کارت پوز', online: 'کارت به کارت', digipay: 'پرداخت اقساطی', mixed: 'ترکیبی', credit: 'نسیه' }
 
 export function SaleDetailPage() {
   const id = Number(useParams().saleId)
+  const { user } = useAuth()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { data: sale, isPending, isError } = useQuery({ queryKey: ['sale', id], queryFn: () => getSale(id), enabled: Number.isFinite(id) })
@@ -189,15 +190,75 @@ export function SaleDetailPage() {
   const payments = sale.payments ?? []
   const itemsAmount = sale.items_amount ?? sale.total_amount
   const markupAmount = Number(sale.digipay_markup_amount ?? 0)
+  const outstanding = Number(sale.outstanding_amount ?? 0)
+  const paid = Number(sale.paid_amount ?? (sale.status === 'draft' ? 0 : sale.total_amount))
 
   return <div className="page detail-page">
     <div className="subpage-heading"><Link to="/sales"><ArrowRight /></Link><div><h2>{title}</h2><p>{new Date(sale.created_at).toLocaleString('fa-IR')}</p></div></div>
     <section className="sale-total card"><ShoppingBag /><div><span>مبلغ نهایی</span><strong>{Number(sale.total_amount).toLocaleString('fa-IR')} <small>تومان</small></strong></div><StatusBadge tone={meta.tone}>{meta.label}</StatusBadge></section>
     <section className="invoice-items"><h3>اقلام فاکتور</h3>{sale.items.map((item) => <article className="invoice-row card" key={item.id}><span className="product-visual compact" role="img" aria-label={`تصویر پیش‌فرض ${item.product_name}`}><Box aria-hidden="true" /></span><div><strong>{item.product_name}</strong><small>{variantSizeLabel(item.size)} · تعداد {item.quantity.toLocaleString('fa-IR')}</small></div><span><strong>{Number(item.final_price).toLocaleString('fa-IR')}</strong><small>تومان</small></span></article>)}</section>
     <section className="sale-payment-breakdown card"><h3>خلاصه پرداخت</h3><div><span>مبلغ اقلام</span><strong>{Number(itemsAmount).toLocaleString('fa-IR')} تومان</strong></div>{markupAmount > 0 && <><div><span>درصد کارمزد پرداخت اقساطی</span><strong>{Number(sale.digipay_markup_percent).toLocaleString('fa-IR')}٪</strong></div><div><span>مبلغ کارمزد پرداخت اقساطی</span><strong>{markupAmount.toLocaleString('fa-IR')} تومان</strong></div></>}<div className="payment-final"><span>مبلغ نهایی</span><strong>{Number(sale.total_amount).toLocaleString('fa-IR')} تومان</strong></div>{payments.length > 0 && <div className="payment-list"><span>تفکیک پرداخت</span>{payments.map((payment) => <p key={payment.id}><span>{salePaymentLabels[payment.method]}</span><strong>{Number(payment.amount).toLocaleString('fa-IR')} تومان</strong></p>)}</div>}</section>
+    <section className="sale-payment-breakdown card">
+      <div><span>مبلغ دریافت‌شده</span><strong>{paid.toLocaleString('fa-IR')} تومان</strong></div>
+      <div><span>مانده نسیه</span><strong>{outstanding.toLocaleString('fa-IR')} تومان</strong></div>
+    </section>
+    {sale.status === 'completed' && outstanding > 0 && user?.membership?.permissions.includes('create_sale') &&
+      <CreditRepaymentForm key={id} saleId={id} outstanding={outstanding} />}
     <section className="sale-meta card"><div><span>کانال فروش</span><strong>{sale.channel}</strong></div><div><span>روش پرداخت</span><strong>{salePaymentLabels[sale.payment_method]}</strong></div><div><span>مشتری</span><strong>{sale.customer_name ?? 'بدون مشتری'}</strong></div></section>
     {sale.status === 'completed' && sale.completed_at && <section className="sale-completed-at card"><CheckCircle2 /><span><small>زمان تکمیل فروش</small><strong>{new Date(sale.completed_at).toLocaleString('fa-IR')}</strong></span></section>}
     {sale.status === 'completed' && <button className="danger-button" onClick={() => window.confirm('فروش لغو و موجودی کالاها بازگردانده شود؟') && cancelMutation.mutate()}><Ban /> لغو فروش و بازگردانی موجودی</button>}
     {sale.status === 'draft' && <button className="danger-button" onClick={() => window.confirm('پیش‌نویس حذف شود؟') && deleteMutation.mutate()}><Trash2 /> حذف پیش‌نویس</button>}
   </div>
+}
+
+function CreditRepaymentForm({ saleId, outstanding }: { saleId: number; outstanding: number }) {
+  const queryClient = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const [amount, setAmount] = useState('')
+  const [method, setMethod] = useState<CreditRepaymentInput['method']>('cash')
+  const [error, setError] = useState('')
+  const pendingRequests = useRef(new Map<string, CreditRepaymentInput>())
+  const submitting = useRef(false)
+  const mutation = useMutation({
+    mutationFn: (input: CreditRepaymentInput) => recordCreditRepayment(saleId, input),
+    onSuccess: async (_receipt, input) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['sale', saleId] }),
+        queryClient.invalidateQueries({ queryKey: ['sales'] }),
+      ])
+      pendingRequests.current.delete(`${input.method}:${input.amount}`)
+      setAmount('')
+      setOpen(false)
+    },
+    onError: (cause) => setError(cause.message),
+    onSettled: () => { submitting.current = false },
+  })
+
+  if (!open) return <button type="button" className="secondary-button" onClick={() => setOpen(true)}>ثبت دریافت</button>
+
+  return <form className="detail-form card" onSubmit={(event) => {
+    event.preventDefault()
+    if (submitting.current) return
+    const value = Number(amount)
+    const key = `${method}:${value}`
+    const previous = pendingRequests.current.get(key)
+    if (!Number.isSafeInteger(value) || value <= 0 || (!previous && value > outstanding)) {
+      setError('مبلغ دریافت باید عدد صحیح، بیشتر از صفر و حداکثر برابر مانده نسیه باشد.')
+      return
+    }
+    const input = previous ?? { method, amount: String(value), request_id: crypto.randomUUID() }
+    pendingRequests.current.set(key, input)
+    submitting.current = true
+    setError('')
+    mutation.mutate(input)
+  }}>
+    <h3>ثبت دریافت نسیه</h3>
+    <label>مبلغ دریافت<input type="number" step="1" inputMode="numeric" value={amount} onChange={(event) => setAmount(event.target.value)} disabled={mutation.isPending} /><MoneyInWords value={amount} /></label>
+    <label>روش دریافت<select value={method} onChange={(event) => setMethod(event.target.value as CreditRepaymentInput['method'])} disabled={mutation.isPending}>
+      <option value="cash">نقد</option><option value="card">کارت پوز</option><option value="online">کارت به کارت</option>
+    </select></label>
+    {error && <p className="form-alert" role="alert">{error}</p>}
+    <button type="submit" className="primary-button" disabled={mutation.isPending}>{mutation.isPending ? 'در حال ثبت…' : 'تأیید دریافت'}</button>
+    <button type="button" className="secondary-button" disabled={mutation.isPending} onClick={() => { setOpen(false); setError('') }}>بستن</button>
+  </form>
 }

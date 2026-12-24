@@ -54,6 +54,10 @@ const completedSale: Sale = {
   digipay_markup_percent: '0.00',
   digipay_markup_amount: '0',
   total_amount: '5800000',
+  credit_amount: '0',
+  repaid_amount: '0',
+  paid_amount: '5800000',
+  outstanding_amount: '0',
   payments: [{ id: 1, method: 'card', amount: '5800000' }],
   items: [],
   created_at: '2026-09-24T08:00:00Z',
@@ -164,6 +168,38 @@ describe('dashboard, sales, and reports UI', () => {
 
     expect(await screen.findByText('پرداخت: ترکیبی')).toBeInTheDocument()
     expect(screen.getByText('پرداخت: پرداخت اقساطی')).toBeInTheDocument()
+  })
+
+  it('filters open debts on the server and displays the outstanding amount', async () => {
+    vi.mocked(getSales).mockImplementation(async ({ outstanding } = {}) => ({
+      count: outstanding ? 1 : 0, next: null, previous: null,
+      results: outstanding ? [{ ...completedSale, customer_name: 'علی احمدی', outstanding_amount: '2000000' }] : [],
+    }))
+    renderPage(<SalesPage />)
+    fireEvent.click(screen.getByRole('button', { name: 'بدهی‌های باز' }))
+    expect(await screen.findByText('علی احمدی · مانده: ۲٬۰۰۰٬۰۰۰ تومان')).toBeInTheDocument()
+    expect(getSales).toHaveBeenLastCalledWith(expect.objectContaining({ outstanding: true, page: 1 }))
+  })
+
+  it.each([
+    ['2000000', 'mixed', [{ method: 'card', amount: '10000000' }]],
+    ['12000000', 'credit', []],
+  ])('requires a customer for credit %s and submits only received payments', async (credit, paymentMethod, payments) => {
+    vi.mocked(getAllProducts).mockResolvedValueOnce([checkoutProduct])
+    vi.mocked(getAllCustomers).mockResolvedValueOnce([checkoutCustomer])
+    renderPage(<SaleCreatePage />)
+    fireEvent.change(await screen.findByLabelText('محصول'), { target: { value: '1' } })
+    fireEvent.change(screen.getByLabelText('سایز / نوع'), { target: { value: '4' } })
+    fireEvent.click(screen.getByRole('button', { name: /افزودن به فاکتور/ }))
+    fireEvent.change(screen.getByLabelText('مانده نسیه'), { target: { value: credit } })
+    const submit = screen.getByRole('button', { name: /تکمیل فروش/ })
+    fireEvent.click(submit)
+    expect(await screen.findByText('برای فروش نسیه، انتخاب مشتری الزامی است.')).toBeInTheDocument()
+    expect(createDraftSale).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText('مشتری *'), { target: { value: '7' } })
+    fireEvent.click(submit)
+    await waitFor(() => expect(completeSale).toHaveBeenCalledWith(13, { payments, credit_amount: credit, digipay_markup_percent: '0' }))
+    expect(createDraftSale).toHaveBeenCalledWith({ customer: 7, channel: 'store', payment_method: paymentMethod })
   })
 
   it('adds a today report preset and labels gross profit as profit', async () => {
@@ -333,5 +369,25 @@ describe('dashboard, sales, and reports UI', () => {
 
     expect(await screen.findByText('پرداخت نامعتبر است.')).toBeInTheDocument()
     expect(deleteDraftSale).toHaveBeenCalledWith(13)
+  })
+
+  it('keeps Digipay and cash receipts separate from credit', async () => {
+    vi.mocked(getAllProducts).mockResolvedValueOnce([checkoutProduct])
+    vi.mocked(getAllCustomers).mockResolvedValueOnce([checkoutCustomer])
+    renderPage(<SaleCreatePage />)
+    fireEvent.change(await screen.findByLabelText('محصول'), { target: { value: '1' } })
+    fireEvent.change(screen.getByLabelText('سایز / نوع'), { target: { value: '4' } })
+    fireEvent.click(screen.getByRole('button', { name: /افزودن به فاکتور/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'پرداخت اقساطی' }))
+    fireEvent.change(screen.getByLabelText('مشتری *'), { target: { value: '7' } })
+    fireEvent.change(screen.getByLabelText('درصد کارمزد پرداخت اقساطی'), { target: { value: '5' } })
+    fireEvent.change(screen.getByLabelText('مبلغ پرداخت اقساطی'), { target: { value: '10000000' } })
+    fireEvent.change(screen.getByLabelText('مانده نسیه'), { target: { value: '2000000' } })
+    fireEvent.click(screen.getByRole('button', { name: /تکمیل فروش/ }))
+    await waitFor(() => expect(completeSale).toHaveBeenCalledWith(13, {
+      digipay_markup_percent: '5',
+      credit_amount: '2000000',
+      payments: [{ method: 'digipay', amount: '10000000' }, { method: 'cash', amount: '600000' }],
+    }))
   })
 })
