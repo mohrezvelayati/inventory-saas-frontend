@@ -1,5 +1,5 @@
 import { apiRequest } from '../../lib/api'
-import type { CompleteSaleInput, PaginatedResponse, Sale, SaleItem } from '../../types/api'
+import type { CompleteSaleInput, CreditRepayment, CreditRepaymentInput, PaginatedResponse, Sale, SaleItem } from '../../types/api'
 
 export type SaleListFilters = {
   status?: string
@@ -8,15 +8,17 @@ export type SaleListFilters = {
   channel?: string
   dateFrom?: string
   dateTo?: string
+  outstanding?: boolean
 }
 
-export function getSales({ status = '', search = '', page = 1, channel = '', dateFrom = '', dateTo = '' }: SaleListFilters = {}) {
+export function getSales({ status = '', search = '', page = 1, channel = '', dateFrom = '', dateTo = '', outstanding }: SaleListFilters = {}) {
   const params = new URLSearchParams({ page: String(page) })
   if (status) params.set('status', status)
   if (search) params.set('search', search)
   if (channel) params.set('channel', channel)
   if (dateFrom) params.set('date_from', dateFrom)
   if (dateTo) params.set('date_to', dateTo)
+  if (outstanding !== undefined) params.set('outstanding', String(outstanding))
   return apiRequest<PaginatedResponse<Sale>>(`/sales/?${params}`)
 }
 
@@ -42,4 +44,8 @@ export function completeSale(saleId: number, input: CompleteSaleInput) {
 
 export function deleteDraftSale(saleId: number) {
   return apiRequest<void>(`/sales/${saleId}/`, { method: 'DELETE' })
+}
+
+export function recordCreditRepayment(saleId: number, input: CreditRepaymentInput) {
+  return apiRequest<CreditRepayment>(`/sales/${saleId}/credit-repayments/`, { method: 'POST', body: JSON.stringify(input) })
 }

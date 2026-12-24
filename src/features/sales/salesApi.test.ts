@@ -1,10 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { completeSale } from './salesApi'
+import { completeSale, getSales, recordCreditRepayment } from './salesApi'
 
 describe('sales checkout API', () => {
   beforeEach(() => {
     sessionStorage.clear()
     vi.restoreAllMocks()
+  })
+
+  it('uses the outstanding filter and sends the receipt UUID unchanged', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{}'))
+    const input = { method: 'cash' as const, amount: '2000', request_id: 'a2345678-1234-4234-8234-123456789abc' }
+    await getSales({ outstanding: true })
+    await recordCreditRepayment(25, input)
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/sales/?page=1&outstanding=true')
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/sales/25/credit-repayments/', expect.objectContaining({ method: 'POST', body: JSON.stringify(input) }))
   })
 
   it('posts the Digipay payment breakdown to the complete endpoint', async () => {

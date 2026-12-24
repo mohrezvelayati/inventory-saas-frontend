@@ -12,7 +12,7 @@ const statusMeta: Record<Sale['status'], { label: string; tone: string }> = {
   cancelled: { label: 'لغو شده', tone: 'danger' },
 }
 const channelLabels: Record<Sale['channel'], string> = { store: 'حضوری', instagram: 'اینستاگرام', website: 'وب‌سایت', referral: 'معرفی', other: 'سایر' }
-const paymentLabels: Record<Sale['payment_method'], string> = { cash: 'نقد', card: 'کارت پوز', online: 'کارت به کارت', digipay: 'پرداخت اقساطی', mixed: 'ترکیبی' }
+const paymentLabels: Record<Sale['payment_method'], string> = { cash: 'نقد', card: 'کارت پوز', online: 'کارت به کارت', digipay: 'پرداخت اقساطی', mixed: 'ترکیبی', credit: 'نسیه' }
 
 export function SalesPage() {
   const [search, setSearch] = useState('')
@@ -22,7 +22,11 @@ export function SalesPage() {
   const [dateTo, setDateTo] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [page, setPage] = useState(1)
-  const { data, isPending, isError, error } = useQuery({ queryKey: ['sales', status, search, page, channel, dateFrom, dateTo], queryFn: () => getSales({ status, search, page, channel, dateFrom, dateTo }) })
+  const [outstanding, setOutstanding] = useState(false)
+  const { data, isPending, isError, error } = useQuery({
+    queryKey: ['sales', status, search, page, channel, dateFrom, dateTo, outstanding],
+    queryFn: () => getSales({ status, search, page, channel, dateFrom, dateTo, outstanding: outstanding || undefined }),
+  })
   const sales = data?.results ?? []
   const completed = data?.results.filter((item) => item.status === 'completed') ?? []
   const drafts = data?.results.filter((item) => item.status === 'draft') ?? []
@@ -31,6 +35,7 @@ export function SalesPage() {
   return (
     <div className="page list-page">
       <SearchBox placeholder="جستجو با شماره فروش یا مشتری..." value={search} onChange={(value) => { setSearch(value); setPage(1) }} />
+      <button type="button" className="secondary-button" aria-pressed={outstanding} onClick={() => { setOutstanding(!outstanding); setStatus(''); setPage(1) }}>{outstanding ? 'نمایش همه فروش‌ها' : 'بدهی‌های باز'}</button>
       <div className="filters"><FilterButton icon={CheckCircle2} active={Boolean(status)} onClick={() => setFiltersOpen((value) => !value)}>وضعیت</FilterButton><FilterButton icon={CalendarDays} active={Boolean(dateFrom || dateTo)} onClick={() => setFiltersOpen((value) => !value)}>بازه زمانی</FilterButton><FilterButton icon={Store} active={Boolean(channel)} onClick={() => setFiltersOpen((value) => !value)}>کانال فروش</FilterButton></div>
       <div className="status-tabs">
         {[{ value: '', label: 'همه' }, { value: 'completed', label: 'تکمیل‌شده' }, { value: 'draft', label: 'پیش‌نویس' }, { value: 'cancelled', label: 'لغوشده' }].map((item) => <button key={item.value} className={status === item.value ? 'active' : ''} onClick={() => { setStatus(item.value); setPage(1) }}>{item.label}</button>)}
@@ -51,7 +56,7 @@ export function SalesPage() {
           return (
             <Link className="entity-card sale-card card entity-link" to={`/sales/${sale.id}`} key={sale.id}>
               <span className="soft-icon"><ShoppingBag /></span>
-              <div className="entity-main"><strong>{title}</strong><span>{new Date(sale.created_at).toLocaleString('fa-IR')}</span><small>کانال: {channelLabels[sale.channel]}</small><small>پرداخت: {paymentLabels[sale.payment_method]}</small></div>
+              <div className="entity-main"><strong>{title}</strong><span>{new Date(sale.created_at).toLocaleString('fa-IR')}</span><small>کانال: {channelLabels[sale.channel]}</small><small>پرداخت: {paymentLabels[sale.payment_method]}</small>{outstanding && <small>{sale.customer_name} · مانده: {Number(sale.outstanding_amount).toLocaleString('fa-IR')} تومان</small>}</div>
               <div className="entity-side"><b>{Number(sale.total_amount).toLocaleString('fa-IR')}</b><span>تومان</span><StatusBadge tone={meta.tone}>{meta.label}</StatusBadge><small>{sale.items.length.toLocaleString('fa-IR')} قلم کالا</small></div>
               <ArrowLeft className="chevron" />
             </Link>
