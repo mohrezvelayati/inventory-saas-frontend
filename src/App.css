@@ -95,6 +95,7 @@
 .filters--wide { grid-template-columns: 1fr; }
 .filters--wide .filter-button { height: 52px; border-radius: 14px; font-size: 12px; padding: 0 14px; gap: 8px; }
 .filters--four { grid-template-columns: repeat(2, 1fr); }
+.report-product-list.debtor-overview-list > div { grid-template-columns: 1fr auto; }
 .filter-button { height: 47px; border: 1px solid #e8e4f3; border-radius: 13px; background: white; display: flex; justify-content: center; align-items: center; gap: 5px; color: var(--text); padding: 0 7px; font-size: 10px; }
 .filter-button svg:first-child { color: var(--primary); }
 .primary-button { height: 50px; border: 0; border-radius: 13px; color: white; background: linear-gradient(100deg,#7937f5,#5116de); display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; box-shadow: 0 8px 20px rgba(100,36,235,.17); }

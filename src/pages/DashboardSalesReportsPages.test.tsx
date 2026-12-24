@@ -3,9 +3,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext, type AuthContextValue } from '../features/auth/auth-context'
+import App from '../App'
 import { getDashboard, getReports } from '../features/dashboard/dashboardApi'
 import { getCustomers } from '../features/customers/customersApi'
-import { getProducts } from '../features/products/productApi'
+import { getProducts, updateVariant } from '../features/products/productApi'
 import { addSaleItem, completeSale, createDraftSale, deleteDraftSale, getSaleDebtors, getSales } from '../features/sales/salesApi'
 import type { Customer, PermissionCode, Product, Sale } from '../types/api'
 import { HomePage } from './HomePage'
@@ -15,7 +16,7 @@ import { SalesPage } from './SalesPage'
 
 vi.mock('../features/dashboard/dashboardApi', () => ({ getDashboard: vi.fn(), getReports: vi.fn() }))
 vi.mock('../features/customers/customersApi', async (importOriginal) => ({ ...await importOriginal<typeof import('../features/customers/customersApi')>(), getCustomers: vi.fn() }))
-vi.mock('../features/products/productApi', async (importOriginal) => ({ ...await importOriginal<typeof import('../features/products/productApi')>(), getProducts: vi.fn() }))
+vi.mock('../features/products/productApi', async (importOriginal) => ({ ...await importOriginal<typeof import('../features/products/productApi')>(), getProducts: vi.fn(), updateVariant: vi.fn() }))
 vi.mock('../features/sales/salesApi', async (importOriginal) => ({
   ...await importOriginal<typeof import('../features/sales/salesApi')>(),
   addSaleItem: vi.fn(),
@@ -239,6 +240,48 @@ describe('dashboard, sales, and reports UI', () => {
     expect(await screen.findByText('هیچ مشتری بدهکاری وجود ندارد')).toBeInTheDocument()
   })
 
+  it('links separately to debtors from More and shows the outstanding overview in reports', async () => {
+    vi.mocked(getSaleDebtors).mockResolvedValue(resultPage([{ customer_id: 7, customer_name: 'علی احمدی', outstanding_amount: '2000000', open_invoice_count: 1 }]))
+    renderPage(<App />, true, ['view_dashboard', 'view_sales'], '/more')
+    const main = within(screen.getByRole('main'))
+    const debtorsLink = main.getByRole('link', { name: /بدهی مشتریان/ })
+    expect(debtorsLink).toHaveAttribute('href', '/sales/debtors')
+    fireEvent.click(debtorsLink)
+    const debtor = await main.findByRole('link', { name: /علی احمدی/ })
+    expect(debtor).toHaveAttribute('href', '/sales/debtors?customer_id=7')
+    fireEvent.click(debtor)
+    expect(await main.findByText('این مشتری فاکتور بازی ندارد.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: 'بیشتر' }))
+    fireEvent.click(main.getByRole('link', { name: 'گزارش‌ها' }))
+    const overview = within(await main.findByRole('region', { name: 'بدهی‌های باز مشتریان' }))
+    expect(overview.getByText('۲٬۰۰۰٬۰۰۰ تومان')).toBeInTheDocument()
+    expect(overview.getByRole('link', { name: 'مشاهده مشتریان بدهکار' })).toHaveAttribute('href', '/sales/debtors')
+  })
+
+  it('lets a catalog manager find a product and save both current variant prices', async () => {
+    mockProducts([checkoutProduct])
+    vi.mocked(updateVariant).mockResolvedValueOnce({ ...checkoutProduct.variants[0], purchase_price: '9000000', sale_price: '13000000' })
+    renderPage(<App />, true, ['manage_catalog'], '/more')
+    fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: /مدیریت قیمت‌ها/ }))
+    await selectProduct()
+    expect(screen.getByText('قیمت خرید: ۸٬۰۰۰٬۰۰۰ تومان')).toBeInTheDocument()
+    expect(screen.getByText('قیمت فروش: ۱۲٬۰۰۰٬۰۰۰ تومان')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'ویرایش قیمت' }))
+    fireEvent.change(screen.getByLabelText('قیمت خرید (تومان)'), { target: { value: '9000000' } })
+    fireEvent.change(screen.getByLabelText('قیمت فروش (تومان)'), { target: { value: '13000000' } })
+    fireEvent.click(screen.getByRole('button', { name: 'ذخیره قیمت‌ها' }))
+    expect(await screen.findByText('قیمت‌ها ذخیره شدند.')).toBeInTheDocument()
+    expect(updateVariant).toHaveBeenCalledWith(4, { purchase_price: '9000000', sale_price: '13000000' })
+    expect(screen.getByText('قیمت خرید: ۹٬۰۰۰٬۰۰۰ تومان')).toBeInTheDocument()
+  })
+
+  it('blocks direct access to pricing without manage_catalog', () => {
+    renderPage(<App />, true, ['create_sale'], '/settings/prices')
+    expect(screen.getByText('به این بخش دسترسی ندارید')).toBeInTheDocument()
+    expect(getProducts).not.toHaveBeenCalled()
+    expect(updateVariant).not.toHaveBeenCalled()
+  })
+
   it.each([
     ['2000000', 'mixed', [{ method: 'card', amount: '10000000' }]],
     ['12000000', 'credit', []],
@@ -261,7 +304,7 @@ describe('dashboard, sales, and reports UI', () => {
   })
 
   it('adds a today report preset and labels gross profit as profit', async () => {
-    renderPage(<ReportsPage />)
+    renderPage(<ReportsPage />, true)
 
     const todayButton = await screen.findByRole('button', { name: 'امروز' })
     todayButton.click()

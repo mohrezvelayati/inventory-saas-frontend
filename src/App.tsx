@@ -12,6 +12,8 @@ import { CategoriesPage, CustomersPage, InventoryHistoryPage, InventoryPage, Mem
 import { ProductDetailPage, SaleDetailPage } from './pages/DetailPages'
 import { ProfileSettingsPage, StoreSettingsPage } from './pages/SettingsPages'
 import { ReportsPage } from './pages/ReportsPage'
+import { SaleDebtorsPage } from './pages/SaleDebtors'
+import { PricesPage } from './pages/PricesPage'
 import { NotificationsPage } from './pages/NotificationsPage'
 import { InvitePage } from './pages/InvitePage'
 import { SmsSettingsPage } from './pages/SmsSettingsPage'
@@ -32,6 +34,7 @@ function App() {
         <Route path="/products/:productId" element={<PermissionGate anyOf={['manage_catalog']}><ProductDetailPage /></PermissionGate>} />
         <Route path="/sales" element={<PermissionGate anyOf={['view_sales', 'create_sale']}><SalesPage /></PermissionGate>} />
         <Route path="/sales/new" element={<PermissionGate anyOf={['create_sale']}><SaleCreatePage /></PermissionGate>} />
+        <Route path="/sales/debtors" element={<PermissionGate anyOf={['view_sales']}><SaleDebtorsPage /></PermissionGate>} />
         <Route path="/sales/:saleId" element={<PermissionGate anyOf={['view_sales', 'create_sale']}><SaleDetailPage /></PermissionGate>} />
         <Route path="/requests" element={<PermissionGate anyOf={['manage_wanted']}><RequestsPage /></PermissionGate>} />
         <Route path="/more" element={<MorePage />} />
@@ -43,6 +46,7 @@ function App() {
         <Route path="/members" element={<PermissionGate anyOf={['manage_members']}><MembersPage /></PermissionGate>} />
         <Route path="/profile" element={<ProfileSettingsPage />} />
         <Route path="/settings/store" element={<ManagerGate><StoreSettingsPage /></ManagerGate>} />
+        <Route path="/settings/prices" element={<PermissionGate anyOf={['manage_catalog']}><PricesPage /></PermissionGate>} />
         <Route path="/settings/sms" element={<PermissionGate anyOf={['manage_sms']}><SmsSettingsPage /></PermissionGate>} />
         <Route path="/reports" element={<PermissionGate anyOf={['view_dashboard']}><ReportsPage /></PermissionGate>} />
         <Route path="/notifications" element={<PermissionGate anyOf={['view_dashboard']}><NotificationsPage /></PermissionGate>} />
