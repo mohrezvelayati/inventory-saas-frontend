@@ -197,6 +197,7 @@
 @media (min-width:680px) { .modal-backdrop { align-items: center; }.modal-sheet { border-radius: 25px; max-width: 480px; } }
 
 .sale-create-page { gap: 14px; padding-bottom: 130px; }
+.customer-detail-link { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
 .sale-picker, .sale-picker-panel { display: grid; gap: 8px; }
 .sale-picker-panel { padding: 8px; border: 1px solid var(--line); border-radius: 12px; }
 .sale-picker-panel label.search-box { flex-direction: row; }

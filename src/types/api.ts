@@ -115,6 +115,13 @@ export type SaleItem = {
 
 export type SalePaymentMethod = 'cash' | 'card' | 'online' | 'digipay'
 
+export type SaleDebtor = {
+  customer_id: number
+  customer_name: string
+  outstanding_amount: string
+  open_invoice_count: number
+}
+
 export type SalePayment = {
   id: number
   method: SalePaymentMethod

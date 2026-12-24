@@ -23,6 +23,10 @@ export function getAllCustomers() {
   return getAllResults<Customer>('/customers/')
 }
 
+export function getCustomer(id: number) {
+  return apiRequest<Customer>(`/customers/${id}/`)
+}
+
 export type CustomerInput = {
   full_name: string
   phone_number: string

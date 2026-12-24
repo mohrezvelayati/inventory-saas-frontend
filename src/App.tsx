@@ -7,6 +7,7 @@ import { SalesPage } from './pages/SalesPage'
 import { MorePage } from './pages/MorePage'
 import { ForgotPasswordPage, LoginPage, RegisterPage, StoreSetupPage } from './pages/AuthPages'
 import { SaleCreatePage } from './pages/SaleCreatePage'
+import { CustomerDetailPage } from './pages/CustomerDetailPage'
 import { CategoriesPage, CustomersPage, InventoryHistoryPage, InventoryPage, MembersPage } from './pages/OperationsPages'
 import { ProductDetailPage, SaleDetailPage } from './pages/DetailPages'
 import { ProfileSettingsPage, StoreSettingsPage } from './pages/SettingsPages'
@@ -35,6 +36,7 @@ function App() {
         <Route path="/requests" element={<PermissionGate anyOf={['manage_wanted']}><RequestsPage /></PermissionGate>} />
         <Route path="/more" element={<MorePage />} />
         <Route path="/customers" element={<PermissionGate anyOf={['manage_customers']}><CustomersPage /></PermissionGate>} />
+        <Route path="/customers/:customerId" element={<PermissionGate anyOf={['manage_customers']}><CustomerDetailPage /></PermissionGate>} />
         <Route path="/inventory" element={<PermissionGate anyOf={['view_inventory', 'manage_inventory']}><InventoryPage /></PermissionGate>} />
         <Route path="/inventory/history" element={<PermissionGate anyOf={['view_inventory']}><InventoryHistoryPage /></PermissionGate>} />
         <Route path="/categories" element={<PermissionGate anyOf={['manage_catalog']}><CategoriesPage /></PermissionGate>} />
